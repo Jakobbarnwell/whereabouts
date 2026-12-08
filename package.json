@@ -1,0 +1,28 @@
+{
+  "name": "whereabouts",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "description": "Self-hosted Cloudflare Worker location MCP server for ChatGPT Dot, Traccar Client, OwnTracks, Overland, and Shortcuts.",
+  "type": "module",
+  "cloudflare": {
+    "label": "Whereabouts",
+    "products": ["Workers", "D1"],
+    "categories": ["ai", "storage"]
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "check": "tsc --noEmit && wrangler deploy --dry-run",
+    "test": "node --test test/state-machines.test.mjs test/e2e.test.mjs"
+  },
+  "dependencies": {
+    "uqr": "^0.1.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260401.0",
+    "typescript": "5.9.3",
+    "wrangler": "^4.136.1"
+  }
+}

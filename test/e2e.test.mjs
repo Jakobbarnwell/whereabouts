@@ -1,0 +1,723 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, test } from "node:test";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+
+function randomPort() {
+  return 18000 + Math.floor(Math.random() * 10000);
+}
+
+async function waitForHealth(baseUrl, timeoutMs = 25000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(`${baseUrl}/health`);
+      if (res.ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Worker did not become healthy at ${baseUrl} within ${timeoutMs}ms`);
+}
+
+function verifyStandardWebhookSignature(whsec, headers, rawBody) {
+  const id = headers["webhook-id"];
+  const ts = headers["webhook-timestamp"];
+  const sigHeader = headers["webhook-signature"];
+  assert.ok(id && ts && sigHeader, "Missing Standard Webhooks headers");
+  const key = Buffer.from(whsec.replace(/^whsec_/, ""), "base64");
+  const expected =
+    "v1," +
+    crypto.createHmac("sha256", key).update(`${id}.${ts}.${rawBody}`).digest("base64");
+  const parts = String(sigHeader).split(" ");
+  assert.ok(parts.includes(expected), `Signature mismatch: got ${sigHeader}, expected ${expected}`);
+}
+
+describe("Whereabouts MCP E2E", () => {
+  const workerPort = randomPort();
+  const baseUrl = `http://127.0.0.1:${workerPort}`;
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "whereabouts-e2e-"));
+  const whsec = `whsec_${crypto.randomBytes(32).toString("base64")}`;
+  const whsecRotated = `whsec_${crypto.randomBytes(32).toString("base64")}`;
+
+  let wranglerProc;
+  let mockServer;
+  let webhookUrl;
+  let geocoderBaseUrl;
+  let rejectNextChallenge = false;
+  let onNextVerification = null;
+  let forwardGeocodeCalls = 0;
+  const receivedVerifications = [];
+  const receivedEvents = [];
+
+  before(async () => {
+    mockServer = http.createServer((req, res) => {
+      const u = new URL(req.url, "http://127.0.0.1");
+
+      if (u.pathname === "/search") {
+        forwardGeocodeCalls++;
+        const q = (u.searchParams.get("q") || "").toLowerCase();
+        if (q.includes("oberkampf")) {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(
+            JSON.stringify([
+              { lat: "48.8700", lon: "2.3600", display_name: "42 Rue Oberkampf, Paris, France" },
+            ]),
+          );
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end("[]");
+        return;
+      }
+
+      if (u.pathname === "/reverse") {
+        const lat = Number(u.searchParams.get("lat"));
+        res.writeHead(200, { "Content-Type": "application/json" });
+        if (lat >= 51.44015 && lat <= 51.441) {
+          res.end(
+            JSON.stringify({
+              address: {
+                road: "Grensstraat",
+                town: "Baarle-Hertog",
+                country: "Belgium",
+                country_code: "be",
+              },
+            }),
+          );
+          return;
+        }
+        if (lat >= 51.439 && lat < 51.44015) {
+          res.end(
+            JSON.stringify({
+              address: {
+                road: "Singel",
+                town: "Baarle-Nassau",
+                country: "Netherlands",
+                country_code: "nl",
+              },
+            }),
+          );
+          return;
+        }
+        res.end(
+          JSON.stringify({
+            address: {
+              neighbourhood: "11e Arrondissement",
+              road: "Rue Oberkampf",
+              house_number: "42",
+              city: "Paris",
+              country: "France",
+              country_code: "fr",
+            },
+          }),
+        );
+        return;
+      }
+
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", async () => {
+        try {
+          try {
+            verifyStandardWebhookSignature(whsec, req.headers, body);
+          } catch {
+            verifyStandardWebhookSignature(whsecRotated, req.headers, body);
+          }
+        } catch (err) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: String(err) }));
+          return;
+        }
+        const parsed = JSON.parse(body);
+        if (parsed.type === "verification") {
+          receivedVerifications.push({ url: req.url, headers: req.headers, body: parsed });
+          if (onNextVerification) {
+            const hook = onNextVerification;
+            onNextVerification = null;
+            await hook();
+          }
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(
+            JSON.stringify({
+              challenge: rejectNextChallenge ? "wrong-challenge" : parsed.challenge,
+            }),
+          );
+          return;
+        }
+        receivedEvents.push({ url: req.url, headers: req.headers, body: parsed });
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true }));
+      });
+    });
+
+    await new Promise((resolve) => mockServer.listen(0, "127.0.0.1", resolve));
+    const addr = mockServer.address();
+    webhookUrl = `http://127.0.0.1:${addr.port}/callback`;
+    geocoderBaseUrl = `http://127.0.0.1:${addr.port}`;
+
+    wranglerProc = spawn(
+      path.join(ROOT, "node_modules/.bin/wrangler"),
+      [
+        "dev",
+        "--local",
+        "--test-scheduled",
+        "--port",
+        String(workerPort),
+        "--persist-to",
+        stateDir,
+        "--var",
+        "ALLOW_TEST_WEBHOOK_HTTP:1",
+        "--var",
+        `GEOCODER_BASE_URL:${geocoderBaseUrl}`,
+      ],
+      {
+        cwd: ROOT,
+        detached: true,
+        stdio: ["ignore", "pipe", "pipe"],
+        env: {
+          ...process.env,
+          WRANGLER_SEND_METRICS: "false",
+          HTTP_PROXY: "",
+          HTTPS_PROXY: "",
+          http_proxy: "",
+          https_proxy: "",
+          NO_PROXY: "127.0.0.1,localhost",
+        },
+      },
+    );
+
+    let logs = "";
+    wranglerProc.stdout.on("data", (d) => (logs += d.toString()));
+    wranglerProc.stderr.on("data", (d) => (logs += d.toString()));
+
+    try {
+      await waitForHealth(baseUrl);
+    } catch (err) {
+      throw new Error(`${err.message}\nWrangler logs:\n${logs}`);
+    }
+  });
+
+  after(async () => {
+    if (wranglerProc?.pid) {
+      try {
+        process.kill(-wranglerProc.pid, "SIGTERM");
+      } catch {}
+      await new Promise((r) => setTimeout(r, 300));
+      try {
+        process.kill(-wranglerProc.pid, "SIGKILL");
+      } catch {}
+    }
+    if (mockServer) {
+      mockServer.closeAllConnections?.();
+      await new Promise((r) => mockServer.close(r));
+    }
+    fs.rmSync(stateDir, { recursive: true, force: true });
+  });
+
+  async function mcpCall(endpoint, token, method, params = {}, id = 1) {
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`${baseUrl}${endpoint}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+    });
+    return { status: res.status, headers: res.headers, json: await res.json().catch(() => null) };
+  }
+
+  test("full fresh-user lifecycle: claim, Traccar form POST, OwnTracks, OAuth 2.1, real scheduled() cron, geofence refresh safety, privacy, revoke", async () => {
+    const passphrase = "correct-horse-battery-staple";
+
+    const unclaimedHtml = await (await fetch(`${baseUrl}/`)).text();
+    assert.match(unclaimedHtml, /Whereabouts/);
+
+    const unauthMcp = await mcpCall("/mcp", null, "initialize");
+    assert.equal(unauthMcp.status, 401);
+    assert.match(
+      unauthMcp.headers.get("www-authenticate") ?? "",
+      /resource_metadata="http:\/\/127\.0\.0\.1:\d+\/\.well-known\/oauth-protected-resource"/,
+    );
+
+    const claimRes = await fetch(`${baseUrl}/claim`, {
+      method: "POST",
+      redirect: "manual",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ passphrase }),
+    });
+    assert.equal(claimRes.status, 302);
+    const cookieHeader = (claimRes.headers.get("set-cookie") ?? "").split(";")[0];
+    assert.match(cookieHeader, /^whereabouts_session=/);
+
+    const setupHtml = await (await fetch(`${baseUrl}/setup`, { headers: { Cookie: cookieHeader } })).text();
+    assert.match(setupHtml, /Traccar Client/);
+
+    const otrc = await (await fetch(`${baseUrl}/api/owntracks.otrc`, { headers: { Cookie: cookieHeader } })).json();
+    const pingToken = otrc.password;
+    const secretUrlMatch = setupHtml.match(/id="mcp-secret">([^<]+)<\/code>/);
+    assert.ok(secretUrlMatch);
+    const mcpSecretPath = new URL(secretUrlMatch[1]).pathname;
+
+    const asm = await (await fetch(`${baseUrl}/.well-known/oauth-authorization-server`)).json();
+    const client = await (
+      await fetch(asm.registration_endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_name: "ChatGPT Dot",
+          redirect_uris: ["https://chatgpt.com/connector_platform_oauth_redirect"],
+        }),
+      })
+    ).json();
+
+    const verifier = crypto.randomBytes(32).toString("base64url");
+    const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
+
+    const authzRes = await fetch(asm.authorization_endpoint, {
+      method: "POST",
+      redirect: "manual",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: client.client_id,
+        redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect",
+        response_type: "code",
+        state: "s1",
+        code_challenge: challenge,
+        code_challenge_method: "S256",
+        passphrase,
+        decision: "approve",
+      }),
+    });
+    const authCode = new URL(authzRes.headers.get("location")).searchParams.get("code");
+
+    const [tokA, tokB] = await Promise.all([
+      fetch(asm.token_endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          code: authCode,
+          redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect",
+          client_id: client.client_id,
+          code_verifier: verifier,
+        }),
+      }),
+      fetch(asm.token_endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          code: authCode,
+          redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect",
+          client_id: client.client_id,
+          code_verifier: verifier,
+        }),
+      }),
+    ]);
+    assert.deepEqual([tokA.status, tokB.status].sort(), [200, 400]);
+    const tokens = await (tokA.status === 200 ? tokA : tokB).json();
+
+    const badTool = await mcpCall("/mcp", tokens.access_token, "tools/call", {
+      name: "nonexistent_tool",
+    });
+    assert.equal(badTool.json.error.code, -32601);
+    const statusBeforeMcp = await (await fetch(`${baseUrl}/api/status`, { headers: { Cookie: cookieHeader } })).json();
+    assert.equal(statusBeforeMcp.lastMcpSeenAt, null, "Invalid MCP tool must not mark Dot connected");
+
+    const init = await mcpCall("/mcp", tokens.access_token, "initialize", { protocolVersion: "2025-03-26" });
+    assert.ok(init.json.result.capabilities.events);
+    assert.ok(init.json.result.instructions.length <= 512);
+
+    const tools = await mcpCall("/mcp", tokens.access_token, "tools/list");
+    assert.equal(tools.json.result.tools.length, 1);
+    assert.equal(tools.json.result.tools[0].name, "user_location");
+    assert.equal(tools.json.result.tools[0].annotations.readOnlyHint, true);
+
+    const evList = await mcpCall("/mcp", tokens.access_token, "events/list");
+    assert.deepEqual(
+      evList.json.result.events.map((e) => e.name),
+      ["location.visit", "location.geofence"],
+    );
+    assert.equal((await mcpCall(mcpSecretPath, null, "ping")).status, 200);
+
+    rejectNextChallenge = true;
+    const badSub = await mcpCall("/mcp", tokens.access_token, "events/subscribe", {
+      name: "location.visit",
+      arguments: {},
+      delivery: { mode: "webhook", url: `${webhookUrl}?bad=1`, secret: whsec },
+    });
+    assert.equal(badSub.json.error.code, -32015);
+    assert.equal(badSub.json.error.data.reason, "challenge_failed");
+    rejectNextChallenge = false;
+
+    const tinyRadius = await mcpCall("/mcp", tokens.access_token, "events/subscribe", {
+      name: "location.geofence",
+      arguments: { address: "42 Rue Oberkampf, Paris", on: "enter", radius_m: 25 },
+      delivery: { mode: "webhook", url: webhookUrl, secret: whsec },
+    });
+    assert.equal(tinyRadius.json.error.code, -32602);
+
+    const coordAddress = await mcpCall("/mcp", tokens.access_token, "events/subscribe", {
+      name: "location.geofence",
+      arguments: { address: "48.8700,2.3600", on: "enter", radius_m: 300 },
+      delivery: { mode: "webhook", url: webhookUrl, secret: whsec },
+    });
+    assert.equal(coordAddress.json.error.code, -32602, "Coordinate-only address must be rejected");
+
+    const leadingDotCoord = await mcpCall("/mcp", tokens.access_token, "events/subscribe", {
+      name: "location.geofence",
+      arguments: { address: "48.8700,.3600", on: "enter", radius_m: 300 },
+      delivery: { mode: "webhook", url: webhookUrl, secret: whsec },
+    });
+    assert.equal(leadingDotCoord.json.error.code, -32602, "Leading-dot coordinate address must be rejected");
+
+    const subVisit5 = await mcpCall("/mcp", tokens.access_token, "events/subscribe", {
+      name: "location.visit",
+      arguments: { min_dwell_minutes: 5 },
+      delivery: { mode: "webhook", url: `${webhookUrl}?d=5`, secret: whsec },
+    });
+    assert.ok(subVisit5.json.result.id.startsWith("sub_"));
+
+    const subVisitDefault = await mcpCall("/mcp", tokens.access_token, "events/subscribe", {
+      name: "location.visit",
+      arguments: {},
+      delivery: { mode: "webhook", url: `${webhookUrl}?d=default`, secret: whsec },
+    });
+    assert.ok(subVisitDefault.json.result.id.startsWith("sub_"));
+
+    const subVisit20 = await mcpCall("/mcp", tokens.access_token, "events/subscribe", {
+      name: "location.visit",
+      arguments: { min_dwell_minutes: 20 },
+      delivery: { mode: "webhook", url: `${webhookUrl}?d=20`, secret: whsec },
+    });
+    assert.ok(subVisit20.json.result.id.startsWith("sub_"));
+
+    const subGeo = await mcpCall("/mcp", tokens.access_token, "events/subscribe", {
+      name: "location.geofence",
+      arguments: {
+        address: "42 Rue Oberkampf, Paris",
+        on: "enter",
+        radius_m: 300,
+        label: "Point Relais parcel",
+      },
+      delivery: { mode: "webhook", url: webhookUrl, secret: whsec },
+    });
+    assert.ok(subGeo.json.result.id.startsWith("sub_"));
+    assert.equal(forwardGeocodeCalls, 1);
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const twoDaysAgoSec = nowSec - 2 * 86_400 - 3600;
+    const pDay1 = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        id: pingToken,
+        lat: "48.8566",
+        lon: "2.3522",
+        batt: "95",
+        speed: "0.1",
+        timestamp: String(twoDaysAgoSec),
+      }),
+    });
+    assert.equal(pDay1.status, 200, "Traccar form-urlencoded POST must authenticate and succeed");
+
+    const pDay1Settle5 = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        id: pingToken,
+        lat: "48.8566",
+        lon: "2.3522",
+        batt: "94",
+        speed: "0.0",
+        timestamp: String(twoDaysAgoSec + 6 * 60),
+      }),
+    });
+    assert.equal(pDay1Settle5.status, 200);
+    await new Promise((r) => setTimeout(r, 350));
+    assert.equal(
+      receivedEvents.filter((e) => e.url === "/callback?d=5" && e.body.data.transition === "arrived").length,
+      1,
+      "5m listener receives arrival at 6m",
+    );
+    assert.equal(
+      receivedEvents.filter((e) => e.url === "/callback?d=default" && e.body.data.transition === "arrived").length,
+      0,
+      "Default 10m listener must NOT fire at 6m",
+    );
+    assert.equal(
+      receivedEvents.filter((e) => e.url === "/callback?d=20" && e.body.data.transition === "arrived").length,
+      0,
+      "20m listener must NOT fire at 6m",
+    );
+
+    const pDay1Settle26 = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        id: pingToken,
+        lat: "48.8566",
+        lon: "2.3522",
+        batt: "92",
+        speed: "0.0",
+        timestamp: String(twoDaysAgoSec + 26 * 60),
+      }),
+    });
+    assert.equal(pDay1Settle26.status, 200);
+
+    const t0Sec = nowSec - 20 * 60;
+    const pDay3SameStop = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        id: pingToken,
+        lat: "48.8566",
+        lon: "2.3522",
+        batt: "90",
+        speed: "0.2",
+        timestamp: String(t0Sec),
+      }),
+    });
+    assert.equal(pDay3SameStop.status, 200);
+
+    const cronRes = await fetch(`${baseUrl}/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*`);
+    assert.equal(cronRes.status, 200);
+    await new Promise((r) => setTimeout(r, 350));
+    assert.equal(
+      receivedEvents.filter((e) => e.url === "/callback?d=5" && e.body.data.transition === "arrived").length,
+      1,
+      "5m listener must not duplicate arrival",
+    );
+    assert.equal(
+      receivedEvents.filter((e) => e.url === "/callback?d=default" && e.body.data.transition === "arrived").length,
+      1,
+      "Default 10m listener receives arrival at 26m",
+    );
+    assert.equal(
+      receivedEvents.filter((e) => e.url === "/callback?d=20" && e.body.data.transition === "arrived").length,
+      1,
+      "20m listener receives arrival at 26m",
+    );
+
+    const basicAuth = "Basic " + Buffer.from(`whereabouts:${pingToken}`).toString("base64");
+    const p2 = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: basicAuth },
+      body: JSON.stringify({
+        _type: "location",
+        lat: 48.8701,
+        lon: 2.3601,
+        batt: 87,
+        tst: t0Sec + 11 * 60,
+      }),
+    });
+    assert.equal(p2.status, 200);
+    assert.deepEqual(await p2.json(), []);
+
+    await mcpCall("/mcp", tokens.access_token, "events/subscribe", {
+      name: "location.geofence",
+      arguments: {
+        address: "42 Rue Oberkampf, Paris",
+        on: "enter",
+        radius_m: 300,
+        label: "Point Relais parcel",
+      },
+      delivery: { mode: "webhook", url: webhookUrl, secret: whsec },
+    });
+    assert.equal(forwardGeocodeCalls, 1, "Refresh must not re-geocode");
+
+    await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: basicAuth },
+      body: JSON.stringify({ _type: "location", lat: 48.8702, lon: 2.3602, tst: t0Sec + 11 * 60 + 20 }),
+    });
+
+    const p3 = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${pingToken}` },
+      body: JSON.stringify({
+        lat: 51.5074,
+        lon: -0.1278,
+        neighborhood: "Soho",
+        street: "10 Wardour St",
+        city: "London",
+        country: "United Kingdom",
+        country_code: "GB",
+        timezone: "Europe/London",
+        battery: 74,
+        timestamp: t0Sec + 12 * 60,
+      }),
+    });
+    assert.equal(p3.status, 200);
+
+    const pStale = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${pingToken}` },
+      body: JSON.stringify({
+        lat: 48.8566,
+        lon: 2.3522,
+        city: "Paris",
+        country: "France",
+        timestamp: t0Sec + 60,
+      }),
+    });
+    assert.equal((await pStale.json()).stale_ignored, true);
+
+    await new Promise((r) => setTimeout(r, 700));
+
+    const defaultVisitEvs = receivedEvents.filter(
+      (e) => e.body.name === "location.visit" && e.url === "/callback?d=default",
+    );
+    assert.deepEqual(
+      defaultVisitEvs.map((e) => e.body.data.transition),
+      ["arrived", "departed", "arrived"],
+    );
+    assert.equal(defaultVisitEvs[2].body.data.country_changed, true);
+    assert.equal(defaultVisitEvs[2].body.data.city, "London");
+
+    const geoEvs = receivedEvents.filter((e) => e.body.name === "location.geofence");
+    assert.equal(geoEvs.length, 1, "geofence must fire once per entry even across refresh");
+    assert.equal(geoEvs[0].body.data.event, "entered");
+    assert.equal(geoEvs[0].body.data.label, "Point Relais parcel");
+
+    const pBorderNL = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        id: pingToken,
+        lat: "51.4400",
+        lon: "4.9300",
+        timestamp: String(t0Sec + 14 * 60),
+      }),
+    });
+    assert.equal(pBorderNL.status, 200);
+    const pBorderBE = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        id: pingToken,
+        lat: "51.4402",
+        lon: "4.9300",
+        timestamp: String(t0Sec + 15 * 60),
+      }),
+    });
+    assert.equal(pBorderBE.status, 200);
+    await new Promise((r) => setTimeout(r, 500));
+    const belgiumArrivals = receivedEvents.filter(
+      (e) =>
+        e.body.name === "location.visit" &&
+        e.url === "/callback?d=default" &&
+        e.body.data.transition === "arrived" &&
+        e.body.data.country === "Belgium" &&
+        e.body.data.country_changed === true,
+    );
+    assert.equal(belgiumArrivals.length, 1, "22m border crossing must trigger immediate country_changed arrival");
+
+    const locDefault = JSON.parse(
+      (await mcpCall("/mcp", tokens.access_token, "tools/call", {
+        name: "user_location",
+        arguments: { history_days: 7 },
+      })).json.result.content[0].text,
+    );
+    assert.equal(locDefault.city, "Baarle-Hertog");
+    assert.equal(locDefault.country, "Belgium");
+    assert.equal(locDefault.lat, undefined);
+    const dayMs = 86_400_000;
+    const expectedFranceDays =
+      Math.floor(((t0Sec + 11 * 60 + 20) * 1000) / dayMs) - Math.floor((twoDaysAgoSec * 1000) / dayMs) + 1;
+    assert.ok(expectedFranceDays >= 3, "France stay spans at least 3 UTC calendar days");
+    assert.equal(
+      locDefault.country_days["France"],
+      expectedFranceDays,
+      "Multi-day single stop in France must count every UTC calendar day spanned",
+    );
+    assert.equal(locDefault.country_days["United Kingdom"], 1);
+    assert.equal(locDefault.country_days["Netherlands"], 1, "22m border crossing must preserve origin country stop");
+    assert.equal(locDefault.country_days["Belgium"], 1);
+
+    const locCoords = JSON.parse(
+      (await mcpCall("/mcp", tokens.access_token, "tools/call", {
+        name: "user_location",
+        arguments: { include_coordinates: true },
+      })).json.result.content[0].text,
+    );
+    assert.equal(locCoords.lat, 51.4402);
+
+    await fetch(`${baseUrl}/api/mode`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookieHeader, Origin: baseUrl },
+      body: JSON.stringify({ mode: "coarse" }),
+    });
+    const locCoarse = JSON.parse(
+      (await mcpCall("/mcp", tokens.access_token, "tools/call", {
+        name: "user_location",
+        arguments: { include_coordinates: true },
+      })).json.result.content[0].text,
+    );
+    assert.equal(locCoarse.city, "Baarle-Hertog");
+    assert.equal(locCoarse.neighborhood, undefined);
+    assert.equal(locCoarse.lat, undefined);
+
+    await fetch(`${baseUrl}/api/mode`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookieHeader, Origin: baseUrl },
+      body: JSON.stringify({ mode: "paused" }),
+    });
+    const locPaused = JSON.parse(
+      (await mcpCall("/mcp", tokens.access_token, "tools/call", { name: "user_location" }))
+        .json.result.content[0].text,
+    );
+    assert.equal(locPaused.status, "paused");
+
+    const statusBefore = await (await fetch(`${baseUrl}/api/status`, { headers: { Cookie: cookieHeader } })).json();
+    assert.equal(statusBefore.phonePaired, true);
+    assert.equal(statusBefore.subscriptions.length, 4);
+    assert.ok(statusBefore.subscriptions.some((s) => s.title.includes("Point Relais parcel")));
+
+    onNextVerification = async () => {
+      const del = await fetch(`${baseUrl}/api/subscriptions/${encodeURIComponent(subGeo.json.result.id)}`, {
+        method: "DELETE",
+        headers: { Cookie: cookieHeader, Origin: baseUrl },
+      });
+      assert.equal(del.status, 200);
+    };
+    const racedRenewal = await mcpCall("/mcp", tokens.access_token, "events/subscribe", {
+      name: "location.geofence",
+      arguments: {
+        address: "42 Rue Oberkampf, Paris",
+        on: "enter",
+        radius_m: 300,
+        label: "Point Relais parcel",
+      },
+      delivery: { mode: "webhook", url: webhookUrl, secret: whsecRotated },
+    });
+    assert.equal(racedRenewal.json.error.code, -32015, "Renewal must fail cleanly instead of undoing Stop");
+
+    const statusAfterRaceRes = await fetch(`${baseUrl}/api/status`, { headers: { Cookie: cookieHeader } });
+    assert.equal(statusAfterRaceRes.status, 200);
+    const statusAfterRace = await statusAfterRaceRes.json();
+    assert.equal(statusAfterRace.subscriptions.length, 3);
+
+    for (const sub of statusAfterRace.subscriptions) {
+      const del = await fetch(`${baseUrl}/api/subscriptions/${encodeURIComponent(sub.id)}`, {
+        method: "DELETE",
+        headers: { Cookie: cookieHeader, Origin: baseUrl },
+      });
+      assert.equal(del.status, 200);
+    }
+    const setupAfterStopAll = await (await fetch(`${baseUrl}/setup`, { headers: { Cookie: cookieHeader } })).text();
+    assert.match(setupAfterStopAll, /<section id="live-view" class="">/, "Reload after stopping final listener must stay on live dashboard");
+
+    await fetch(`${baseUrl}/api/rotate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookieHeader, Origin: baseUrl },
+      body: JSON.stringify({ which: "mcp" }),
+    });
+    assert.equal((await mcpCall("/mcp", tokens.access_token, "ping")).status, 401);
+  });
+});
