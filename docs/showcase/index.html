@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Whereabouts: a quiet sense of place for ChatGPT Dot</title>
+<meta name="description" content="Whereabouts tells ChatGPT Dot which street, city and country you are in, from your own free Cloudflare account. Dot stays quiet until it matters. Set up in about two minutes.">
+<meta name="theme-color" content="#a6b3bc">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Let Dot know where you are">
+<meta property="og:description" content="A quiet, private sense of place for ChatGPT Dot. Runs on your own free Cloudflare account. Open source.">
+<meta property="og:url" content="https://jakobbarnwell.github.io/whereabouts/showcase/">
+<meta property="og:image" content="https://jakobbarnwell.github.io/whereabouts/showcase/assets/media/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%232c3620'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%23d6c4b8'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/roundo-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/roundo-400.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add("js");</script>
+<style>
+@font-face { font-family: "Roundo"; src: url("assets/fonts/roundo-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Roundo"; src: url("assets/fonts/roundo-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Roundo"; src: url("assets/fonts/roundo-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+
+:root {
+  --slate: #a6b3bc;
+  --slate-2: #b4c0c8;
+  --sage: #b7c8be;
+  --sage-2: #c6d4cb;
+  --blush: #d6c4b8;
+  --blush-2: #e0d2c8;
+  --olive: #2c3620;
+  --olive-2: #3a4630;
+  --pale: #e3e2da;
+  --ink: #1c1c1c;
+  --muted: #38424a;
+  --bg: var(--slate);
+  --accent: var(--olive);
+  --accent-ink: var(--pale);
+  --font: "Roundo", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  --s-display: clamp(2.75rem, 1.1rem + 5.2vw, 5.5rem);
+  --s-head: clamp(2rem, 1.2rem + 2.2vw, 2.875rem);
+  --s-lead: clamp(1.25rem, 1.08rem + 0.55vw, 1.625rem);
+  --s-body: clamp(1.0625rem, 1rem + 0.2vw, 1.1875rem);
+  --s-small: 0.875rem;
+  --m: clamp(20px, 4.4vw, 64px);
+  --r: 28px;
+  --ease: cubic-bezier(.22, .8, .24, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 24px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: var(--s-body); line-height: 1.5; font-weight: 400; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-x: hidden; }
+img, video, canvas, svg { display: block; max-width: 100%; }
+a { color: inherit; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+::selection { background: var(--olive); color: var(--pale); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 999px; }
+.skip { position: absolute; left: var(--m); top: -100px; z-index: 50; background: var(--pale); padding: 12px 20px; border-radius: 999px; }
+.skip:focus { top: 12px; }
+.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+h1, h2 { font-weight: 500; letter-spacing: -0.025em; line-height: 1.05; text-wrap: balance; }
+h1 { font-size: var(--s-display); }
+h2 { font-size: var(--s-head); }
+.lead { font-size: var(--s-lead); line-height: 1.38; letter-spacing: -0.005em; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 58px; padding: 0 30px; border: 0; border-radius: 999px; background: var(--olive); color: var(--pale); font-size: var(--s-body); font-weight: 500; text-decoration: none; transition: background-color .2s var(--ease), color .2s var(--ease), transform .2s var(--ease); }
+.btn:hover { background: #1d2414; }
+.btn:active { transform: scale(.97); }
+.btn .o { width: 14px; height: 14px; border-radius: 50%; background: var(--blush); flex: none; transition: transform .3s var(--ease); }
+.btn:hover .o { transform: scale(1.35); }
+.btn-pale { background: var(--pale); color: var(--ink); }
+.btn-pale:hover { background: #f1f0ea; }
+.tlink { font-weight: 500; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; transition: text-decoration-color .2s; }
+.tlink:hover { text-decoration-color: transparent; }
+
+.top { position: absolute; z-index: 10; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 24px; padding: 22px var(--m); }
+.top nav { margin-left: 40px; }
+.top .gh { margin-left: auto; }
+.mark { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: var(--s-body); text-decoration: none; letter-spacing: -0.01em; }
+.mark i { width: 22px; height: 22px; border-radius: 50%; background: var(--olive); position: relative; }
+.mark i::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--blush); }
+.top nav { display: flex; gap: 28px; }
+.top nav a, .top .gh { font-size: var(--s-body); text-decoration: none; font-weight: 500; position: relative; }
+.top nav a::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: currentColor; transform: scale(0); transition: transform .25s var(--ease); }
+.top nav a:hover::after { transform: scale(1); }
+.top .gh { display: inline-flex; align-items: center; gap: 8px; color: var(--pale); }
+.top .gh:hover { text-decoration: underline; text-underline-offset: 5px; }
+
+.hero { position: relative; overflow: hidden; background: var(--slate); min-height: max(100svh, 680px); --D: min(118svh, 88vw); }
+.hero-copy { position: relative; z-index: 3; width: min(640px, calc(100% - var(--D) * .7 + 40px)); padding: calc(80px + 13svh) 0 64px var(--m); }
+.hero h1 { color: var(--ink); max-width: 11ch; }
+.hero .lead { margin-top: 36px; max-width: 30ch; color: var(--ink); }
+.hero-act { margin-top: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; }
+.orb { position: absolute; z-index: 1; width: var(--D); height: var(--D); left: calc(100% - var(--D) * .7); top: calc(50% - var(--D) / 2 + 30px); border-radius: 50%; overflow: hidden; background: var(--olive); isolation: isolate; transition: transform 1.4s var(--ease), opacity .8s ease; }
+.js .orb { transform: scale(.9); opacity: 0; }
+.js .orb.on { transform: none; opacity: 1; }
+.orb canvas { position: absolute; left: 0; top: 0; }
+.orb-fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.orb.gl .orb-fallback { display: none; }
+.pin { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; will-change: transform; transition: opacity .4s ease; }
+.orb:not(.gl) .pin { left: 38.48%; top: 45.89%; transform: none; }
+.pin.off { opacity: 0; }
+.pin-tag { position: absolute; left: 14px; top: -17px; display: flex; flex-direction: column; white-space: nowrap; background: var(--pale); color: var(--ink); border-radius: 999px; padding: 6px 16px 7px 14px; font-size: 14px; line-height: 1.25; }
+.pin-tag b { font-weight: 600; }
+.pin-tag span { color: var(--muted); }
+.pin-x { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--blush); }
+.bubble { position: absolute; left: 14px; bottom: 26px; width: 290px; background: var(--blush); color: var(--ink); border-radius: 24px 24px 24px 6px; padding: 14px 18px 15px; font-size: 15px; line-height: 1.4; opacity: 0; transform: translateY(10px) scale(.96); transform-origin: 0 100%; transition: opacity .35s ease, transform .45s var(--ease); }
+.bubble.show { opacity: 1; transform: none; }
+.bubble b { display: block; font-weight: 600; margin-bottom: 3px; }
+.bubble .gone { display: none; color: var(--muted); }
+.bubble.done .gone { display: block; margin-top: 6px; }
+
+.panel { position: absolute; z-index: 4; width: 372px; left: max(calc(var(--m) + 610px), calc(100% - var(--D) * .7 - 60px)); bottom: 44px; background: var(--pale); color: var(--ink); border-radius: var(--r); padding: 18px 18px 16px; font-size: 15px; line-height: 1.35; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 999px; background: #d3d2c8; }
+.seg button { border: 0; background: transparent; border-radius: 999px; min-height: 40px; padding: 0 10px; font-size: 15px; font-weight: 500; color: var(--muted); transition: background-color .25s var(--ease), color .25s var(--ease); }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--olive); color: var(--pale); }
+.panel h3 { margin: 16px 4px 8px; font-size: 15px; font-weight: 600; }
+.rows { display: grid; grid-template-columns: auto 1fr; gap: 0 16px; margin: 0 4px; }
+.rows dt, .rows dd { padding: 6px 0; }
+.rows dt { color: var(--muted); }
+.rows dd { text-align: right; font-weight: 500; transition: opacity .25s ease; }
+.rows dd.hid { color: var(--muted); font-weight: 400; }
+.rows dd.blink { animation: blink .6s ease; }
+@keyframes blink { 0% { opacity: .2; } 100% { opacity: 1; } }
+.paused-msg { display: none; margin: 4px 4px 8px; padding: 14px 16px; border-radius: 18px; background: var(--blush-2); }
+.panel.is-paused .rows { display: none; }
+.panel.is-paused .paused-msg { display: block; }
+.panel-foot { display: flex; justify-content: space-between; gap: 12px; margin: 10px 4px 0; padding-top: 10px; color: var(--muted); font-size: 14px; }
+.panel-foot b { color: var(--ink); font-weight: 600; }
+.status { display: flex; align-items: center; gap: 8px; margin: 0 4px 4px; font-size: 14px; color: var(--muted); }
+.status i { width: 9px; height: 9px; border-radius: 50%; background: var(--olive); flex: none; }
+.status.walk i { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(.55); } }
+
+.what { position: relative; background: var(--sage); min-height: max(100svh, 760px); padding: 120px var(--m) 96px; overflow: hidden; }
+.what { --R: min(29svh, 21vw); }
+.what-disc { position: absolute; width: calc(var(--R) * 2); aspect-ratio: 1; left: calc(59% - var(--R)); top: calc(50% - var(--R) - 20px); }
+.disc { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: var(--olive); transition: background-color .3s ease; }
+.disc figure { position: absolute; inset: 0; opacity: 0; transition: opacity .3s ease; }
+.disc figure.on { opacity: 1; }
+.disc img, .disc video { width: 100%; height: 100%; object-fit: cover; }
+.say { position: absolute; left: 50%; bottom: -9%; width: min(360px, 80%); transform: translateX(-50%); }
+.say > div { display: none; }
+.say > div.on { display: block; animation: rise .4s var(--ease); }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.msg { background: var(--pale); color: var(--ink); border-radius: 24px; padding: 16px 18px; font-size: 15px; line-height: 1.42; }
+.msg + .msg { margin-top: 8px; }
+.msg-from { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 4px; }
+.msg-from i { width: 18px; height: 18px; border-radius: 50%; background: var(--olive); flex: none; }
+.msg-me { background: var(--olive); color: var(--pale); margin-left: 22%; border-radius: 24px 24px 6px 24px; }
+.msg-note { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; }
+.msg-note span:nth-child(3n+1) { color: var(--muted); }
+.msg-note span:nth-child(3n) { color: var(--muted); }
+.msg .small { color: var(--muted); font-size: 14px; margin-top: 6px; display: block; }
+.jp { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", var(--font); }
+.what-list { z-index: 2; position: absolute; left: var(--m); bottom: calc(50% - var(--R) + 20px); width: calc(59% - var(--R) - var(--m) - 24px); }
+.what-list h2 { color: var(--muted); font-size: var(--s-head); }
+.what-list ul { margin-top: 6px; }
+.what-list button { display: flex; align-items: center; gap: .3em; border: 0; background: none; padding: 0; text-align: left; font-size: var(--s-head); font-weight: 500; letter-spacing: -0.025em; line-height: 1.16; color: var(--muted); transition: color .24s ease; }
+.what-list button::before { content: ""; width: .32em; height: .32em; border-radius: 50%; background: var(--olive); transform: scale(0); transition: transform .24s var(--ease); flex: none; margin-right: .12em; }
+.what-list button[aria-pressed="true"] { color: var(--ink); }
+.what-list button[aria-pressed="true"]::before { transform: scale(1); }
+.what-list button:hover { color: var(--ink); }
+.what-fact { position: absolute; z-index: 2; left: calc(59% + var(--R) + 40px); right: var(--m); top: 50%; transform: translateY(-50%); }
+.what-fact > p { color: var(--ink); }
+.what-fact > p + p { margin-top: 24px; }
+.js .what-fact > p { display: none; }
+.js .what-fact > p.on { display: block; animation: rise .3s var(--ease); }
+.what-fact h3 { display: none; }
+
+.day { background: var(--olive); color: var(--pale); padding: 120px var(--m) 112px; }
+.day-head { display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; align-items: end; }
+.day-head h2 { grid-column: 1 / 8; color: var(--pale); }
+.day-head p { grid-column: 8 / 13; color: var(--pale); }
+.grid24 { margin-top: 64px; display: grid; grid-template-columns: repeat(24, 1fr); gap: 0 4px; }
+.hour { display: grid; grid-template-rows: repeat(12, auto); justify-items: center; gap: 6px; padding: 10px 0; border-radius: 999px; }
+.hour:nth-child(odd) { background: var(--olive-2); }
+.pt { width: 9px; height: 9px; border-radius: 50%; background: #8a977c; transform: scale(0); transition: transform .35s var(--ease); }
+.pt.v { background: var(--sage); width: 13px; height: 13px; margin: -2px 0; }
+.pt.d { background: var(--blush); width: 18px; height: 18px; margin: -4.5px 0; }
+.day.in .pt { transform: scale(1); }
+.hours { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 14px; font-size: var(--s-small); color: var(--sage-2); }
+.hours span:last-child { text-align: left; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 32px; margin-top: 28px; }
+.legend li { display: flex; align-items: center; gap: 10px; }
+.legend i { width: 9px; height: 9px; border-radius: 50%; background: #8a977c; }
+.legend i.v { width: 13px; height: 13px; background: var(--sage); }
+.legend i.d { width: 18px; height: 18px; background: var(--blush); }
+.day-lists { margin-top: 72px; display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; }
+.day-lists > div:first-child { grid-column: 1 / 6; }
+.day-lists > div:last-child { grid-column: 7 / 13; }
+.day-lists h3 { font-size: var(--s-lead); font-weight: 500; margin-bottom: 20px; color: var(--pale); }
+.silent li { display: grid; grid-template-columns: 22px 64px 1fr; align-items: baseline; padding: 6px 0; }
+.silent li::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--sage); transform: translateY(1px); }
+.silent time { color: var(--sage-2); }
+.spoke { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.spoke .msg { background: var(--blush); }
+.spoke time { display: block; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
+
+.sees { background: var(--blush); padding: 120px var(--m); display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; }
+.sees-head { grid-column: 1 / 4; align-self: start; position: sticky; top: 112px; }
+.sees-head p { margin-top: 24px; max-width: 30ch; }
+.tiles { grid-column: 4 / 13; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px 10px; }
+.spec { margin: 0; }
+.spec.wide { grid-column: span 2; }
+.tile { position: relative; aspect-ratio: 4 / 5; border-radius: var(--r); display: grid; place-items: center; overflow: hidden; padding: 20px; }
+.wide .tile { aspect-ratio: 8 / 5; }
+.f1 { background: var(--slate); }
+.f2 { background: var(--sage); }
+.f3 { background: var(--blush-2); }
+.spec figcaption { margin-top: 14px; }
+.spec figcaption b { display: block; font-size: var(--s-lead); font-weight: 500; letter-spacing: -0.01em; line-height: 1.25; }
+.spec figcaption span { display: block; margin-top: 4px; color: var(--muted); }
+.round { width: 78%; aspect-ratio: 1; border-radius: 50%; background: var(--pale); display: grid; place-content: center; text-align: center; padding: 12%; gap: 6px; }
+.round strong { font-size: 24px; font-weight: 500; line-height: 1.15; letter-spacing: -0.01em; }
+.round span { font-size: 15px; color: var(--muted); }
+.stops { width: min(100%, 470px); background: var(--pale); border-radius: 22px; padding: 10px 18px; font-size: 15px; }
+.stops li { display: grid; grid-template-columns: 14px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; }
+.stops li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--olive); }
+.stops li:first-child::before { background: var(--blush); border: 3px solid var(--olive); width: 14px; height: 14px; margin-left: -2px; }
+.stops small { display: block; color: var(--muted); font-size: 14px; }
+.stops em { font-style: normal; font-weight: 600; white-space: nowrap; }
+.stops .head { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; padding: 4px 0 6px; }
+.stops .head::before { display: none; }
+.clockwrap { width: 80%; display: grid; justify-items: center; gap: 16px; text-align: center; }
+.clockwrap > b { font-size: 24px; font-weight: 500; letter-spacing: -0.01em; }
+.clockwrap small { display: block; margin-top: 2px; font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+.clock { width: 82%; aspect-ratio: 1; border-radius: 50%; background: var(--pale); position: relative; }
+.clock i { position: absolute; left: 50%; bottom: 50%; width: 6px; margin-left: -3px; border-radius: 3px; background: var(--ink); transform-origin: 50% 100%; }
+.clock .hh { height: 26%; }
+.clock .mm { height: 38%; width: 4px; margin-left: -2px; background: var(--muted); }
+.clock::after { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--blush); border: 3px solid var(--ink); }
+.countries { width: 90%; display: flex; align-items: flex-end; justify-content: center; gap: 8px; }
+.cty { display: grid; justify-items: center; gap: 10px; font-size: 14px; }
+.cty:nth-child(1) { flex: 56 1 0; }
+.cty:nth-child(2) { flex: 26 1 0; }
+.cty:nth-child(3) { flex: 18 1 0; }
+.cty i { width: 100%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; }
+.cty b { font-size: 20px; font-weight: 600; }
+.cty .c1 { background: var(--olive); color: var(--pale); }
+.cty .c1 b { font-size: 24px; }
+.cty .c2 { background: var(--pale); }
+.cty .c3 { background: var(--blush); }
+.place { display: grid; place-items: center; text-align: center; }
+.place strong { display: block; font-size: 44px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; }
+.place span { display: inline-flex; margin-top: 12px; padding: 6px 14px; border-radius: 999px; background: var(--pale); font-size: 15px; }
+
+.setup { position: relative; display: grid; grid-template-columns: 1fr 1fr; min-height: max(88svh, 820px); }
+.setup-text { background: var(--sage); padding: 120px var(--m) 210px; }
+.setup-ui { background: var(--slate-2); padding: 120px 40px 210px; display: grid; place-items: center; }
+.stage-text > div + div, .stage-ui > div + div { margin-top: 64px; }
+.js .stage-text > div, .js .stage-ui > div { display: none; margin: 0; }
+.js .stage-text > div.on, .js .stage-ui > div.on { display: block; animation: rise .2s var(--ease); }
+.stage-text h2 { max-width: 13ch; }
+.stage-text p { margin-top: 28px; max-width: 40ch; }
+.stage-text p + p { margin-top: 16px; }
+.stage-text .acts { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; }
+.stage-text .note { color: var(--muted); }
+.worker { margin-top: 32px; max-width: 460px; }
+.worker label { display: block; font-weight: 500; margin-bottom: 8px; }
+.worker input { width: 100%; min-height: 58px; border: 0; border-radius: 999px; background: var(--sage-2); padding: 0 24px; font-size: var(--s-body); color: var(--ink); }
+.worker input::placeholder { color: var(--muted); }
+.worker input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.worker small { display: block; margin-top: 8px; color: var(--muted); font-size: var(--s-small); }
+.copyrow { margin-top: 28px; display: flex; align-items: center; gap: 10px; max-width: 560px; background: var(--sage-2); border-radius: 999px; padding: 6px 6px 6px 22px; }
+.copyrow code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: var(--font); font-weight: 500; font-size: var(--s-body); line-height: 1.3; }
+.copyrow .btn { min-height: 46px; padding: 0 20px; }
+.track { position: absolute; left: 28px; right: 28px; bottom: 28px; z-index: 2; }
+.track-bar { position: relative; height: 40px; }
+.track-bar::before { content: ""; position: absolute; left: 0; right: 0; top: 16px; height: 8px; border-radius: 4px; background: var(--pale); }
+.track-fill { position: absolute; left: 0; top: 16px; height: 8px; border-radius: 4px; background: var(--ink); width: 0; transition: width .2s var(--ease); }
+.track input { position: absolute; inset: 0; width: 100%; height: 40px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.track input::-webkit-slider-runnable-track { height: 40px; background: transparent; }
+.track input::-moz-range-track { height: 40px; background: transparent; }
+.track input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 34px; height: 34px; margin-top: 3px; border-radius: 50%; background: var(--olive); border: 0; transition: transform .2s var(--ease); }
+.track input::-moz-range-thumb { width: 34px; height: 34px; border-radius: 50%; background: var(--olive); border: 0; }
+.track input:active::-webkit-slider-thumb { transform: scale(1.15); }
+.track input:focus-visible { outline: none; }
+.track input:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--ink); outline-offset: 3px; }
+.stages { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 10px; }
+.stages button { border: 0; background: none; padding: 4px 0; text-align: left; color: var(--muted); font-size: var(--s-body); font-weight: 500; transition: color .2s ease; }
+.stages button:nth-child(2) { text-align: center; padding-right: 10%; }
+.stages button:nth-child(3) { text-align: center; padding-left: 10%; }
+.stages button:last-child { text-align: right; }
+.stages button:hover, .stages button.on { color: var(--ink); }
+.no-js-track { display: none; }
+
+.app { width: min(440px, 100%); background: var(--pale); border-radius: var(--r); padding: 26px; font-size: 15px; line-height: 1.45; color: var(--ink); }
+.app h3 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 6px; }
+.app p { color: var(--muted); }
+.app .field { margin-top: 18px; }
+.app .field label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+.app .input { display: flex; align-items: center; min-height: 48px; border-radius: 999px; background: #d3d2c8; padding: 0 18px; letter-spacing: .2em; font-size: 15px; }
+.app .ok { margin-top: 14px; width: 100%; min-height: 48px; border-radius: 999px; background: var(--olive); color: var(--pale); display: grid; place-items: center; font-weight: 500; }
+.app .fine { margin-top: 14px; font-size: 14px; }
+.app ol { margin-top: 12px; display: grid; gap: 8px; counter-reset: s; }
+.app ol li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: baseline; }
+.app ol li::before { counter-increment: s; content: counter(s); width: 24px; height: 24px; border-radius: 50%; background: var(--olive); color: var(--pale); font-size: 13px; font-weight: 600; display: grid; place-items: center; transform: translateY(-1px); }
+.app .seg { margin: 14px 0 16px; background: #d3d2c8; }
+.app .seg span { display: grid; place-items: center; min-height: 36px; border-radius: 999px; font-weight: 500; color: var(--muted); font-size: 14px; }
+.app .seg span.sel { background: var(--olive); color: var(--pale); }
+.app .seg.two { grid-template-columns: 1fr 1fr; }
+.qr-row { display: grid; grid-template-columns: 132px 1fr; gap: 18px; align-items: start; }
+.qr { width: 132px; height: 132px; border-radius: 18px; background: #fff; padding: 10px; }
+.qr canvas { width: 112px; height: 112px; image-rendering: pixelated; }
+.box { margin-top: 10px; display: flex; align-items: center; gap: 10px; border-radius: 999px; background: #d3d2c8; padding: 5px 5px 5px 16px; }
+.box code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font); font-size: 14px; font-weight: 500; }
+.box span { flex: none; background: var(--olive); color: var(--pale); border-radius: 999px; padding: 7px 14px; font-size: 14px; font-weight: 500; }
+.wait { margin-top: 14px; display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.wait i { width: 10px; height: 10px; border-radius: 50%; background: var(--olive); }
+.prompt-tabs { display: grid; gap: 6px; margin-top: 14px; }
+.prompt-tabs button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; border: 0; border-radius: 18px; background: #d3d2c8; padding: 12px 16px; text-align: left; font-size: 15px; font-weight: 500; color: var(--ink); transition: background-color .2s ease, color .2s ease; }
+.prompt-tabs button small { font-size: 13px; color: var(--muted); font-weight: 500; }
+.prompt-tabs button[aria-pressed="true"] { background: var(--olive); color: var(--pale); }
+.prompt-tabs button[aria-pressed="true"] small { color: var(--sage); }
+.prompt-text { margin-top: 12px; padding: 14px 16px; border-radius: 18px; background: #ecebe5; color: var(--ink); min-height: 132px; }
+.copy { margin-top: 12px; width: 100%; min-height: 48px; border: 0; border-radius: 999px; background: var(--olive); color: var(--pale); font-weight: 500; font-size: 15px; transition: background-color .2s ease, transform .2s var(--ease); }
+.copy:hover { background: #1d2414; }
+.copy:active { transform: scale(.98); }
+
+.privacy { padding: 120px var(--m); background: var(--pale); }
+.board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.mk { position: relative; min-height: 0; aspect-ratio: 3 / 2; border-radius: var(--r); background: #d6d5cb; padding: 26px 26px 24px; display: flex; flex-direction: column; justify-content: flex-start; gap: 14px; overflow: hidden; }
+.mk p:last-child { margin-top: auto; }
+.mk.lead-tile { grid-column: span 2; aspect-ratio: auto; background: var(--olive); color: var(--pale); }
+.mk.lead-tile h2 { color: var(--pale); }
+.mk.lead-tile p { color: var(--pale); max-width: 44ch; }
+.mk h3 { font-size: var(--s-lead); font-weight: 600; letter-spacing: -0.015em; line-height: 1.15; }
+.mk p { color: var(--ink); }
+.mk a { font-weight: 500; }
+.mini { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--pale); border-radius: 999px; padding: 6px 6px 6px 16px; font-size: 14px; line-height: 1.25; position: relative; z-index: 1; }
+.mini span { min-width: 0; }
+.mini button { border: 0; border-radius: 999px; background: var(--olive); color: var(--pale); padding: 8px 16px; font-size: 14px; font-weight: 500; flex: none; transition: background-color .2s ease; }
+.mini button:hover { background: #1d2414; }
+.mini.stopped span { text-decoration: line-through; color: var(--muted); }
+.mini.stopped button { background: #d3d2c8; color: var(--ink); }
+.modes { display: flex; gap: 4px; background: var(--pale); border-radius: 999px; padding: 4px; position: relative; z-index: 1; font-size: 14px; font-weight: 500; }
+.modes span { flex: 1; text-align: center; padding: 7px 4px; border-radius: 999px; color: var(--muted); }
+.modes span:nth-child(2) { background: var(--olive); color: var(--pale); }
+
+.faq { background: var(--blush); padding: 120px var(--m); display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; }
+.faq-head { grid-column: 1 / 5; }
+.faq-head h2 { position: sticky; top: 96px; max-width: 8ch; }
+.qa { grid-column: 5 / 13; display: grid; gap: 8px; }
+.qa details { border-radius: var(--r); background: var(--blush-2); transition: background-color .25s ease, color .25s ease; }
+.qa summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 76px; padding: 18px 28px; font-size: var(--s-lead); font-weight: 500; letter-spacing: -0.01em; line-height: 1.25; border-radius: var(--r); }
+.qa summary::-webkit-details-marker { display: none; }
+.qa summary i { position: relative; width: 18px; height: 18px; flex: none; }
+.qa summary i::before, .qa summary i::after { content: ""; position: absolute; left: 0; top: 7.5px; width: 18px; height: 3px; border-radius: 2px; background: currentColor; transition: transform .3s var(--ease); }
+.qa summary i::after { transform: rotate(90deg); }
+.qa details[open] { background: var(--olive); color: var(--pale); }
+.qa details[open] summary i::after { transform: rotate(0deg); }
+.qa details:not([open]) summary:hover { background: #e8ddd4; }
+.qa .ans { padding: 0 28px 26px; max-width: calc(52ch + 56px); color: var(--pale); }
+.qa .ans a { color: var(--pale); }
+
+.deploy { display: block; position: relative; background: var(--olive); color: var(--pale); text-decoration: none; min-height: 62svh; padding: 56px var(--m) 0; border-radius: 50% 50% 0 0 / 160px 160px 0 0; overflow: hidden; transition: background-color .15s linear, color .15s linear; margin-top: -160px; }
+.deploy:hover, .deploy:focus-visible { background: var(--pale); color: var(--olive); }
+.deploy:focus-visible { outline-offset: -8px; border-radius: 50% 50% 0 0 / 160px 160px 0 0; }
+.deploy-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 32px; padding-top: 56px; }
+.deploy-say { max-width: 36ch; font-size: var(--s-lead); line-height: 1.35; }
+.deploy-top svg { width: 56px; height: 56px; flex: none; transition: transform .3s var(--ease); }
+.deploy:hover .deploy-top svg { transform: translate(6px, -6px); }
+.deploy { container-type: inline-size; }
+.word { display: block; font-size: 26vw; font-size: calc(100cqw / 3.1); font-weight: 600; letter-spacing: -0.055em; line-height: .78; margin: 9svh 0 0 -0.06em; padding-bottom: 24px; white-space: nowrap; }
+.faq { padding-bottom: 280px; }
+
+.foot { background: var(--slate); padding: 96px var(--m) 32px; }
+.discs { display: flex; align-items: flex-end; gap: 4px; width: 100%; }
+.discs .row { display: contents; }
+.discs b { flex: var(--s) 1 0; min-width: 0; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-size: var(--s-head); font-weight: 600; line-height: 1; padding-bottom: .12em; transform-origin: 50% 100%; }
+.discs .a { background: var(--olive); color: var(--pale); }
+.discs .b { background: var(--sage); }
+.discs .c { background: var(--blush); }
+.discs .e { background: var(--pale); }
+.foot-cols { margin-top: 64px; display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; font-size: 15px; }
+.foot-cols h3 { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+.foot-cols li + li { margin-top: 8px; }
+.foot-cols a { text-decoration: none; }
+.foot-cols a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.fc1 { grid-column: 1 / 3; }
+.fc2 { grid-column: 3 / 5; }
+.fc3 { grid-column: 5 / 7; }
+.credits { grid-column: 8 / 13; color: var(--ink); }
+.credits p + p { margin-top: 10px; }
+.credits a { text-decoration: underline; text-underline-offset: 3px; }
+.foot-last { margin-top: 64px; display: flex; justify-content: space-between; align-items: center; gap: 24px; font-size: 15px; }
+.foot-last .btn { min-height: 48px; padding: 0 22px; font-size: 15px; }
+
+[data-reveal] { opacity: 1; }
+.js [data-reveal] { opacity: 0; transform: translateY(28px); transition: opacity .8s ease, transform .9s var(--ease); transition-delay: var(--d, 0s); }
+.js [data-reveal].in { opacity: 1; transform: none; }
+
+@media (max-width: 1180px) {
+  .top nav { display: none; }
+  .panel { left: auto; right: var(--m); }
+  .what-fact { left: auto; right: var(--m); width: 26%; }
+}
+
+@media (max-width: 899px) {
+  :root { --r: 22px; }
+  .top { padding-top: 16px; }
+  .top .gh { color: var(--ink); }
+  .hero { --D: 124vw; min-height: 0; display: flex; flex-direction: column; padding-bottom: 40px; }
+  .hero-copy { width: auto; padding: 104px var(--m) 0; }
+  .hero h1 { max-width: none; }
+  .hero .lead { margin-top: 20px; font-size: var(--s-body); line-height: 1.5; }
+  .hero-act { margin-top: 28px; gap: 16px 24px; }
+  .orb { position: relative; left: auto; top: auto; margin: 36px 0 0 -6vw; flex: none; }
+  .panel { position: relative; left: auto; right: auto; bottom: auto; width: auto; margin: -96px var(--m) 0; }
+  .bubble { left: -112px; width: 224px; font-size: 14px; border-radius: 22px; transform-origin: 50% 100%; }
+  .pin-tag { font-size: 13px; }
+
+  .what { min-height: 0; padding: 96px var(--m) 80px; display: flex; flex-direction: column; }
+  .what-disc { position: relative; left: auto; top: auto; width: 86vw; margin: 0 auto 0; order: 1; }
+  .say { bottom: -18%; width: 92%; }
+  .what-list { position: relative; left: auto; bottom: auto; width: auto; order: 2; margin-top: 108px; }
+  .what-list h2 { font-size: var(--s-head); margin-bottom: 12px; }
+  .what-list ul { display: flex; flex-wrap: wrap; gap: 8px; }
+  .what-list button { font-size: var(--s-body); line-height: 1.2; padding: 12px 18px; border-radius: 999px; background: var(--sage-2); min-height: 48px; }
+  .what-list button::before { display: none; }
+  .what-list button[aria-pressed="true"] { background: var(--olive); color: var(--pale); }
+  .what-fact { position: relative; left: auto; right: auto; top: auto; width: auto; transform: none; order: 3; margin-top: 24px; }
+
+  .day { padding: 96px var(--m) 88px; }
+  .day-head { display: block; }
+  .day-head p { margin-top: 20px; }
+  .grid24 { margin-top: 40px; gap: 0 2px; }
+  .hour { gap: 4px; padding: 6px 0; }
+  .pt { width: 6px; height: 6px; }
+  .pt.v { width: 9px; height: 9px; margin: -1.5px 0; }
+  .pt.d { width: 12px; height: 12px; margin: -3px 0; }
+  .day-lists { display: block; margin-top: 48px; }
+  .day-lists > div + div { margin-top: 48px; }
+  .spoke { grid-template-columns: 1fr; }
+
+  .sees { display: block; padding: 96px var(--m); }
+  .sees-head { position: static; }
+  .sees-head p { max-width: none; }
+  .tiles { margin-top: 40px; grid-template-columns: 1fr 1fr; gap: 24px 8px; }
+  .spec.wide { grid-column: 1 / -1; order: -1; }
+  .spec figcaption b { font-size: 17px; }
+  .spec figcaption span { font-size: 15px; }
+  .round strong { font-size: 17px; }
+  .round { width: 92%; padding: 7%; }
+  .round span { font-size: 13px; }
+  .spec.wide .tile { aspect-ratio: auto; padding: 16px 12px; }
+  .clockwrap > b { font-size: 17px; }
+  .countries { width: 100%; gap: 4px; }
+  .cty { font-size: 13px; gap: 6px; }
+  .cty b, .cty .c1 b { font-size: 15px; }
+  .place strong { font-size: 30px; }
+  .tile { padding: 12px; }
+
+  .setup { display: flex; flex-direction: column; min-height: 0; }
+  .setup-ui { order: 1; padding: 72px 16px 40px; min-height: 46svh; }
+  .track { order: 2; position: relative; left: auto; right: auto; bottom: auto; padding: 20px var(--m) 8px; background: var(--slate); }
+  .track input::-webkit-slider-thumb { width: 40px; height: 40px; margin-top: 0; }
+  .stages { grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+  .stages button, .stages button:nth-child(n) { text-align: left; padding: 6px 0; font-size: 15px; }
+  .setup-text { order: 3; padding: 32px var(--m) 88px; }
+  .stage-text h2 { font-size: 9vw; max-width: none; }
+
+  .privacy { padding: 96px var(--m); }
+  .board { grid-template-columns: 1fr 1fr; gap: 6px; grid-auto-flow: dense; }
+  .mk.full { grid-column: 1 / -1; }
+  .mk { aspect-ratio: auto; min-height: 168px; padding: 20px; }
+  .mk.lead-tile { grid-column: 1 / -1; }
+  .mk h3 { font-size: 20px; }
+  .mk p { font-size: 15px; }
+
+  .faq { display: block; padding: 96px var(--m) 220px; }
+  .faq-head h2 { position: static; font-size: 9vw; max-width: none; margin-bottom: 32px; }
+  .qa { gap: 6px; }
+  .qa summary { min-height: 64px; padding: 16px 20px; font-size: 18px; }
+  .qa .ans { padding: 0 20px 22px; font-size: 16px; }
+
+  .deploy { min-height: 0; border-radius: 50% 50% 0 0 / 64px 64px 0 0; margin-top: -96px; padding-top: 40px; }
+  .foot { padding-top: 48px; }
+  .deploy-top { padding-top: 24px; }
+  .deploy-say { font-size: 17px; }
+  .deploy-top svg { width: 36px; height: 36px; }
+  .word { margin-top: 7svh; }
+
+  .discs { flex-direction: column; align-items: stretch; }
+  .discs .row { display: flex; align-items: center; gap: 4px; width: 100%; }
+  .foot-cols { grid-template-columns: 1fr 1fr; gap: 32px 16px; }
+  .fc1, .fc2, .fc3, .credits { grid-column: auto; }
+  .credits { grid-column: 1 / -1; }
+  .foot-last { flex-wrap: wrap; }
+}
+
+@media (max-width: 420px) {
+  .qr-row { grid-template-columns: 1fr; }
+  .app { padding: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+  .js [data-reveal] { opacity: 1; transform: none; }
+  .js .orb { transform: none; opacity: 1; }
+  .pt { transform: scale(1); }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="mark" href="#top" aria-label="Whereabouts, back to top"><i></i>whereabouts</a>
+  <nav aria-label="Sections">
+    <a href="#what">What it does</a>
+    <a href="#sees">What Dot sees</a>
+    <a href="#setup">Setup</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#questions">Questions</a>
+  </nav>
+  <a class="gh" href="https://github.com/Jakobbarnwell/whereabouts">GitHub</a>
+</header>
+
+<main id="main">
+<section class="hero" id="top" aria-labelledby="hero-h">
+  <div class="hero-copy">
+    <h1 id="hero-h">Let Dot know where you are</h1>
+    <p class="lead">Whereabouts gives ChatGPT Dot a quiet sense of place: your street, city and country, sent from your phone to your own free Cloudflare account. Dot stays silent while you go about your day and speaks up only when it matters.</p>
+    <div class="hero-act">
+      <a class="btn" href="#setup"><span class="o" aria-hidden="true"></span>Set it up in 2 minutes</a>
+      <a class="tlink" href="#privacy">How it stays private</a>
+    </div>
+  </div>
+
+  <div class="orb" id="orb">
+    <img class="orb-fallback" src="assets/media/hero-normal.jpg" width="1200" height="1200" alt="A 3D map of the streets around Rue Oberkampf in Paris, with a walk drawn towards a circle around number 42.">
+    <canvas id="map" aria-hidden="true"></canvas>
+    <div class="pin" id="pin" aria-hidden="true">
+      <div class="pin-x"></div>
+      <div class="pin-tag"><b>42 Rue Oberkampf</b><span>Parcel reminder, 300 m</span></div>
+      <div class="bubble" id="bubble"><b>Dot</b>You're near 42 Rue Oberkampf. Your parcel is waiting: pickup code 849201.<span class="gone">Reminder sent, so the watch was removed.</span></div>
+    </div>
+  </div>
+
+  <div class="panel" data-ui id="panel" aria-label="Live demo of what Dot sees">
+    <div class="seg" role="group" aria-label="Sharing mode">
+      <button type="button" data-mode="normal" aria-pressed="true">Normal</button>
+      <button type="button" data-mode="city" aria-pressed="false">City only</button>
+      <button type="button" data-mode="paused" aria-pressed="false">Paused</button>
+    </div>
+    <h3>What Dot sees right now</h3>
+    <p class="status walk" id="status"><i></i><span>Walking home</span></p>
+    <dl class="rows" aria-live="polite">
+      <dt>Neighborhood</dt><dd data-field="neighborhood">Paris 11e Arrondissement</dd>
+      <dt>Street</dt><dd data-field="street">Rue Oberkampf</dd>
+      <dt>City</dt><dd>Paris</dd>
+      <dt>Country</dt><dd>France</dd>
+      <dt>Local time</dt><dd data-paris-time>Wed 14:32</dd>
+    </dl>
+    <p class="paused-msg">Location sharing is currently paused by the user.</p>
+    <div class="panel-foot"><span>Silent check-ins <b id="n-pings">0</b></span><span>Messages from Dot <b id="n-spoke">0</b></span></div>
+  </div>
+</section>
+
+<section class="what" id="what" aria-labelledby="what-h">
+  <div class="what-disc" data-reveal>
+    <div class="disc" id="disc">
+      <figure class="on" data-k="quiet">
+        <video id="metro" muted loop playsinline preload="none" poster="assets/media/metro-passing.jpg" aria-label="A Paris Métro train pulling out of a tiled station">
+          <source src="assets/media/metro-passing.mp4" type="video/mp4">
+        </video>
+      </figure>
+      <figure data-k="nudge"><img src="assets/media/oberkampf-sign.jpg" width="960" height="960" loading="lazy" alt="Blue enamel street sign for Rue Oberkampf in the 11th arrondissement of Paris"></figure>
+      <figure data-k="travel"><img src="assets/media/haneda-arrivals.jpg" width="960" height="960" loading="lazy" alt="Arrivals board at Tokyo Haneda Airport, Terminal 1"></figure>
+      <figure data-k="ask"><img src="assets/media/oberkampf-cafe.jpg" width="960" height="960" loading="lazy" alt="People at a café terrace on Rue Oberkampf on a sunny afternoon"></figure>
+    </div>
+    <div class="say" data-ui>
+      <div class="on" data-k="quiet">
+        <div class="msg"><div class="msg-from"><i></i>Dot's notes, today</div>
+          <div class="msg-note"><span>08:42</span><span>Left home</span><span>silent</span><span>09:10</span><span>Arrived at work</span><span>silent</span><span>12:31</span><span>Lunch, Rue de Bretagne</span><span>silent</span></div>
+        </div>
+      </div>
+      <div data-k="nudge">
+        <div class="msg"><div class="msg-from"><i></i>Dot</div>You're near 42 Rue Oberkampf. Your parcel is waiting: pickup code 849201.<span class="small">Watch removed after this reminder.</span></div>
+      </div>
+      <div data-k="travel">
+        <div class="msg"><div class="msg-from"><i></i>Dot</div>Welcome to Japan. Your hotel, to show the taxi: <span class="jp">東京都渋谷区道玄坂1-2-3</span>. Fastest from Haneda: Keikyu to Shinagawa, then the Yamanote line, about 45 minutes. Your eSIM is active and roaming is off.</div>
+      </div>
+      <div data-k="ask">
+        <div class="msg msg-me">Where am I right now?</div>
+        <div class="msg"><div class="msg-from"><i></i>Dot</div>On Rue Oberkampf, in Paris 11e Arrondissement. It's <span data-paris-time>Wed 14:32</span> there.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="what-list" data-reveal>
+    <h2 id="what-h">What Dot does with it</h2>
+    <ul>
+      <li><button type="button" data-k="quiet" aria-pressed="true">Quiet by default</button></li>
+      <li><button type="button" data-k="nudge" aria-pressed="false">Right-place nudges</button></li>
+      <li><button type="button" data-k="travel" aria-pressed="false">Travel briefings</button></li>
+      <li><button type="button" data-k="ask" aria-pressed="false">Answers on demand</button></li>
+    </ul>
+  </div>
+
+  <div class="what-fact" aria-live="polite" data-reveal style="--d:.15s">
+    <p class="on" data-k="quiet">Most of a day is walking, riding and waiting. Whereabouts settles after about 10 minutes in one place and updates Dot silently, so a commute or a coffee stop never becomes a notification.</p>
+    <p data-k="nudge">Ask Dot to remind you near an address. It watches a 300 m circle around it, speaks once when you walk in, then removes the watch by itself.</p>
+    <p data-k="travel">Land in a new country and Dot hears about it at once, so it can check your email and calendar and have your briefing ready when your phone comes back on.</p>
+    <p data-k="ask">Ask what's nearby, what time it is there, or where you were last week. Dot reads your neighborhood, street, city, country, local time and recent stops. Raw GPS stays hidden unless you ask for it in Normal mode.</p>
+  </div>
+</section>
+
+<section class="day" id="day" aria-labelledby="day-h">
+  <div class="day-head">
+    <h2 id="day-h" data-reveal>288 check-ins. Dot spoke twice.</h2>
+    <p data-reveal style="--d:.1s">A sample Tuesday with a check-in every five minutes. Every arrival and departure went into Dot's notes, and only two moments were worth a message.</p>
+  </div>
+  <div class="grid24" id="grid24" aria-hidden="true"></div>
+  <div class="hours" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span></div>
+  <ul class="legend"><li><i></i>A check-in from your phone</li><li><i class="v"></i>An arrival or departure</li><li><i class="d"></i>Dot spoke</li></ul>
+  <div class="day-lists">
+    <div data-reveal>
+      <h3>Noted silently</h3>
+      <ul class="silent">
+        <li><time>08:42</time><span>Left home</span></li>
+        <li><time>09:10</time><span>Arrived at work</span></li>
+        <li><time>12:31</time><span>Lunch on Rue de Bretagne</span></li>
+        <li><time>13:24</time><span>Back at work</span></li>
+        <li><time>18:30</time><span>Left work</span></li>
+        <li><time>19:12</time><span>Home</span></li>
+      </ul>
+    </div>
+    <div data-reveal style="--d:.12s">
+      <h3>Dot spoke</h3>
+      <div class="spoke" data-ui>
+        <div class="msg"><time>18:05</time>Your 19:30 dinner booking is 35 minutes away and you're still at work. Leave by 18:50 to make it.</div>
+        <div class="msg"><time>18:58</time>You're near 42 Rue Oberkampf. Your parcel is waiting: pickup code 849201.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sees" id="sees" aria-labelledby="sees-h">
+  <div class="sees-head" data-reveal>
+    <h2 id="sees-h">What Dot can know</h2>
+    <p>Plain words from your phone's last check-in, never a dot on a map. Coordinates stay hidden unless you ask for them in Normal mode.</p>
+  </div>
+  <div class="tiles">
+    <figure class="spec" data-reveal>
+      <div class="tile f1" data-ui><div class="round"><strong>Rue Oberkampf</strong><span>Paris 11e Arrondissement</span></div></div>
+      <figcaption><b>Street and neighborhood</b><span>Hidden when you switch to City only.</span></figcaption>
+    </figure>
+    <figure class="spec wide" data-reveal style="--d:.08s">
+      <div class="tile f2" data-ui>
+        <ul class="stops">
+          <li class="head"><span>Recent stops</span><span>Last 7 days</span></li>
+          <li><span>Rue Oberkampf<small>Today, since 19:12</small></span><em>now</em></li>
+          <li><span>Rue de Bretagne<small>Today, 12:31 to 13:24</small></span><em>53 min</em></li>
+          <li><span>Avenue Parmentier<small>Today, 09:10 to 12:31</small></span><em>3 h 21 min</em></li>
+          <li><span>Shibuya, Tokyo<small>Last Sunday</small></span><em>2 h 05 min</em></li>
+        </ul>
+      </div>
+      <figcaption><b>Recent stops</b><span>Places you stayed a while, with how long.</span></figcaption>
+    </figure>
+    <figure class="spec" data-reveal>
+      <div class="tile f3" data-ui><div class="place"><strong>Paris</strong><span>France</span></div></div>
+      <figcaption><b>City and country</b><span>Shared in Normal and in City only.</span></figcaption>
+    </figure>
+    <figure class="spec" data-reveal style="--d:.08s">
+      <div class="tile f1" data-ui><div class="clockwrap"><div class="clock" id="clock"><i class="hh"></i><i class="mm"></i></div><b><span data-paris-time>Wed 14:32</span><small>in Paris</small></b></div></div>
+      <figcaption><b>Local time</b><span>Where you are, so Dot knows when it's late.</span></figcaption>
+    </figure>
+    <figure class="spec" data-reveal style="--d:.16s">
+      <div class="tile f2" data-ui>
+        <div class="countries"><div class="cty"><i class="c1"><b>74</b></i><span>France</span></div><div class="cty"><i class="c2"><b>12</b></i><span>Japan</span></div><div class="cty"><i class="c3"><b>4</b></i><span>Portugal</span></div></div>
+      </div>
+      <figcaption><b>Days per country</b><span>Counted day by day, up to a year back.</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="setup" id="setup" aria-labelledby="setup-h">
+  <h2 class="vh" id="setup-h">Set it up in four steps</h2>
+  <div class="setup-text">
+    <div class="stage-text">
+      <div class="on" data-stage="1">
+        <h2>First, put it on your own Cloudflare</h2>
+        <p>Tap Deploy to Cloudflare. Sign in or make a free account, keep the suggested settings and deploy. Then open your new address and choose a password of 8 or more characters.</p>
+        <div class="acts">
+          <a class="btn" href="https://deploy.workers.cloudflare.com/?url=https://github.com/Jakobbarnwell/whereabouts"><span class="o" aria-hidden="true"></span>Deploy to Cloudflare</a>
+        </div>
+        <div class="worker">
+          <label for="worker">Your new address</label>
+          <input id="worker" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://your-worker.workers.dev">
+          <small>Optional. Paste it here and the next steps fill it in for you. It stays in this browser.</small>
+        </div>
+      </div>
+      <div data-stage="2">
+        <h2>Then, pair your phone</h2>
+        <p>Install the free Traccar Client on your iPhone or Android phone. Open it, tap the QR icon and scan the code on your <span class="w-setup">https://your-worker.workers.dev/setup</span> page. Turn Service status on and allow background location.</p>
+        <div class="acts">
+          <a class="btn" href="https://apps.apple.com/app/traccar-client/id843156974"><span class="o" aria-hidden="true"></span>App Store</a>
+          <a class="btn" href="https://play.google.com/store/apps/details?id=org.traccar.client"><span class="o" aria-hidden="true"></span>Google Play</a>
+        </div>
+        <p class="note">Prefer another app? OwnTracks, Overland, iOS Shortcuts, Tasker and MacroDroid work too.</p>
+      </div>
+      <div data-stage="3">
+        <h2>Next, plug it into ChatGPT</h2>
+        <p>Open <a class="tlink" href="https://chatgpt.com/plugins">chatgpt.com/plugins</a>, tap + and choose Add custom MCP server. Paste the address below, choose OAuth, sign in with your password and turn it on for Dot.</p>
+        <div class="copyrow"><code class="w-mcp">https://your-worker.workers.dev/mcp</code><button class="btn copy-btn" type="button" data-copy=".copyrow .w-mcp">Copy</button></div>
+        <p class="note">No OAuth option? Use the secret /mcp/… address from your dashboard and pick No authentication.</p>
+      </div>
+      <div data-stage="4">
+        <h2>Last, tell Dot what to listen for</h2>
+        <p>Send Dot one of these starter prompts. Every watch it sets shows up in your dashboard with a Stop button, so you can change your mind at any time.</p>
+        <p class="note">Silent background awareness is the one we recommend first.</p>
+      </div>
+    </div>
+  </div>
+  <div class="setup-ui">
+    <div class="stage-ui">
+      <div class="on" data-stage="1">
+        <div class="app" data-ui>
+          <h3>Set a passphrase</h3>
+          <p>This is the only password for your server.</p>
+          <div class="field"><label>Passphrase (8+ characters)</label><div class="input">••••••••••••</div></div>
+          <div class="ok">Initialize server</div>
+          <p class="fine">Runs on your own Cloudflare Free account. Raw pings auto-delete after 30 days.</p>
+        </div>
+      </div>
+      <div data-stage="2">
+        <div class="app" data-ui>
+          <h3>Pair your phone (Android &amp; iOS)</h3>
+          <div class="seg two"><span class="sel">Traccar Client</span><span>OwnTracks</span></div>
+          <div class="qr-row">
+            <div class="qr"><canvas id="qr" width="29" height="29" aria-label="Example pairing code"></canvas></div>
+            <ol>
+              <li>Install Traccar Client (free on Google Play &amp; App Store).</li>
+              <li>Open Traccar Client, tap the QR icon, and scan this code.</li>
+              <li>Turn Service status on and allow background location.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+      <div data-stage="3">
+        <div class="app" data-ui>
+          <h3>Connect to ChatGPT Dot</h3>
+          <p>Paste the OAuth URL, choose OAuth, approve with your passphrase, and enable it for your Dot.</p>
+          <div class="field"><label>OAuth MCP URL</label></div>
+          <div class="box"><code class="w-mcp">https://your-worker.workers.dev/mcp</code><span>Copy URL</span></div>
+          <p class="wait"><i></i>Dot connected</p>
+        </div>
+      </div>
+      <div data-stage="4">
+        <div class="app" data-ui>
+          <h3>Give Dot silent background awareness</h3>
+          <p>Dot gets quiet arrival and departure nudges and decides on its own whether anything deserves a message.</p>
+          <div class="prompt-tabs" role="group" aria-label="Starter prompts">
+            <button type="button" data-p="0" aria-pressed="true">Silent background awareness <small>Recommended</small></button>
+            <button type="button" data-p="1" aria-pressed="false">Touchdown briefing <small>New country</small></button>
+            <button type="button" data-p="2" aria-pressed="false">Walking parcel trigger <small>Errand</small></button>
+          </div>
+          <p class="prompt-text" id="prompt-text">Subscribe to location.visit on Whereabouts. Treat arrivals and departures as silent background context — update your notes and stay quiet unless something genuinely needs my attention (a new country, a delivery while I'm out, or a flight/appointment I'm running late for).</p>
+          <button class="copy" type="button" id="copy-prompt">Copy prompt</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="track" id="track">
+    <div class="track-bar">
+      <div class="track-fill" id="track-fill"></div>
+      <input type="range" id="stage" min="1" max="4" step="1" value="1" aria-label="Setup step" aria-valuetext="Step 1 of 4: Deploy">
+    </div>
+    <div class="stages">
+      <button type="button" data-go="1" class="on">Deploy</button>
+      <button type="button" data-go="2">Pair your phone</button>
+      <button type="button" data-go="3">Connect ChatGPT</button>
+      <button type="button" data-go="4">Start Dot</button>
+    </div>
+  </div>
+</section>
+
+<section class="privacy" id="privacy" aria-labelledby="privacy-h">
+  <div class="board">
+    <div class="mk lead-tile" data-reveal>
+      <h2 id="privacy-h">Yours, not ours</h2>
+      <p>Whereabouts is a small open-source server that lives in your own Cloudflare account. Nobody else runs it, so nobody else holds your location.</p>
+    </div>
+    <div class="mk" data-reveal style="--d:.06s"><h3>Your own Cloudflare</h3><p>It runs on your free account. There is no Whereabouts company server in the middle.</p></div>
+    <div class="mk full" data-reveal style="--d:.12s"><h3>Three modes</h3><div class="modes" data-ui aria-hidden="true"><span>Normal</span><span>City only</span><span>Paused</span></div><p>City only hides street, neighborhood, coordinates and nearby alerts.</p></div>
+    <div class="mk" data-reveal><h3>See what Dot sees</h3><p>Your dashboard shows exactly what Dot can read, right now.</p></div>
+    <div class="mk full" data-reveal style="--d:.06s"><h3>One-tap Stop</h3><div class="mini" data-ui id="mini"><span>Enter within 300m of 42 Rue Oberkampf</span><button type="button">Stop</button></div><p>Every watch Dot sets is listed, ready to stop.</p></div>
+    <div class="mk" data-reveal style="--d:.12s"><h3>Gone in 30 days</h3><p>Raw location history deletes itself after 30 days.</p></div>
+    <div class="mk" data-reveal style="--d:.18s"><h3>Open source</h3><p>MIT licence. <a href="https://github.com/Jakobbarnwell/whereabouts">Read every line on GitHub</a>.</p></div>
+  </div>
+</section>
+
+<section class="faq" id="questions" aria-labelledby="faq-h">
+  <div class="faq-head"><h2 id="faq-h">Questions, answered</h2></div>
+  <div class="qa">
+    <details name="faq" open><summary>Do I need to know how to code?<i aria-hidden="true"></i></summary><p class="ans">No. You tap Deploy, choose a password, scan a code with your phone and paste one address into ChatGPT. It takes about two minutes.</p></details>
+    <details name="faq"><summary>What does it cost?<i aria-hidden="true"></i></summary><p class="ans">Whereabouts is free and open source. It runs on Cloudflare's free plan, and Traccar Client is a free app.</p></details>
+    <details name="faq"><summary>Who can see my location?<i aria-hidden="true"></i></summary><p class="ans">Your own server, in your own Cloudflare account, and Dot once you connect it. There is no Whereabouts company in between. Street names are looked up on OpenStreetMap and cached on your own server.</p></details>
+    <details name="faq"><summary>Will Dot message me every time I move?<i aria-hidden="true"></i></summary><p class="ans">No. Arrivals and departures go into Dot's notes silently. It speaks up when something needs you: a place you asked it to watch, a new country, or something you're about to be late for.</p></details>
+    <details name="faq"><summary>Can Dot see my exact coordinates?<i aria-hidden="true"></i></summary><p class="ans">Not by default. Dot gets words: street, neighborhood, city, country, local time. Raw GPS is only shared when it is asked for explicitly and you're in Normal mode. City only hides street, neighborhood, coordinates and nearby alerts.</p></details>
+    <details name="faq"><summary>Which phones work?<i aria-hidden="true"></i></summary><p class="ans">iPhone and Android, with the free Traccar Client. OwnTracks, Overland, iOS Shortcuts, Tasker and MacroDroid can send check-ins too.</p></details>
+    <details name="faq"><summary>How do I pause or stop it?<i aria-hidden="true"></i></summary><p class="ans">Switch to Paused in your dashboard, stop any watch with one tap, or turn tracking off in the phone app. Raw history deletes itself after 30 days either way.</p></details>
+    <details name="faq"><summary>Where is the code?<i aria-hidden="true"></i></summary><p class="ans">On <a href="https://github.com/Jakobbarnwell/whereabouts">GitHub</a>, under the MIT licence. Anyone can read it, and you can run your own copy as it is.</p></details>
+  </div>
+</section>
+
+<a class="deploy" href="https://deploy.workers.cloudflare.com/?url=https://github.com/Jakobbarnwell/whereabouts" aria-label="Deploy Whereabouts to your Cloudflare account">
+  <span class="deploy-top">
+    <span class="deploy-say">Opens Cloudflare with Whereabouts ready to go on your free account. Then pair your phone and connect Dot.</span>
+    <svg viewBox="0 0 56 56" aria-hidden="true"><path d="M14 42 42 14M20 14h22v22" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </span>
+  <span class="word" aria-hidden="true">Deploy</span>
+</a>
+</main>
+
+<footer class="foot">
+  <div class="discs" aria-label="whereabouts" role="img">
+    <div class="row"><b class="a" style="--s:.92">w</b><b class="b" style="--s:.72">h</b><b class="c" style="--s:1">e</b><b class="e" style="--s:.8">r</b><b class="b" style="--s:.66">e</b></div><div class="row"><b class="a" style="--s:.96">a</b><b class="c" style="--s:.76">b</b><b class="e" style="--s:.9">o</b><b class="b" style="--s:1">u</b><b class="c" style="--s:.7">t</b><b class="a" style="--s:.86">s</b></div>
+  </div>
+  <div class="foot-cols">
+    <div class="fc1"><h3>Whereabouts</h3><ul><li><a href="#what">What it does</a></li><li><a href="#sees">What Dot sees</a></li><li><a href="#setup">Setup</a></li><li><a href="#privacy">Privacy</a></li><li><a href="#questions">Questions</a></li></ul></div>
+    <div class="fc2"><h3>Set it up</h3><ul><li><a href="https://deploy.workers.cloudflare.com/?url=https://github.com/Jakobbarnwell/whereabouts">Deploy to Cloudflare</a></li><li><a href="https://apps.apple.com/app/traccar-client/id843156974">Traccar for iPhone</a></li><li><a href="https://play.google.com/store/apps/details?id=org.traccar.client">Traccar for Android</a></li><li><a href="https://chatgpt.com/plugins">ChatGPT plugins</a></li></ul></div>
+    <div class="fc3"><h3>Open source</h3><ul><li><a href="https://github.com/Jakobbarnwell/whereabouts">GitHub</a></li><li><a href="https://github.com/Jakobbarnwell/whereabouts/blob/main/LICENSE">MIT licence</a></li><li><a href="https://github.com/Jakobbarnwell/whereabouts/issues">Report a problem</a></li></ul></div>
+    <div class="credits">
+      <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL.</p>
+      <p>Pictures from Wikimedia Commons: <a href="https://commons.wikimedia.org/w/index.php?curid=156571740">Rue Oberkampf sign</a> by Chabe01, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>; <a href="https://commons.wikimedia.org/wiki/File:2021-02-22-Tokyo-Haneda-Airport-Terminal1-Arrivals.jpg">Haneda arrivals board</a> by SuFlyer, CC0; <a href="https://commons.wikimedia.org/wiki/File:Charbon_Caf%C3%A9,_109_Rue_Oberkampf,_75011_Paris,_17_September_2020.jpg">Charbon Café, Rue Oberkampf</a> by Jeanne Menjoulet, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>; <a href="https://commons.wikimedia.org/wiki/File:Metro-paris-ligne-10-mirabeau-passage-metro.webm">Métro line 10 at Mirabeau</a> by X4m3, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. All cropped to circles.</p>
+    </div>
+  </div>
+  <div class="foot-last">
+    <span>Free and open source under the MIT licence.</span>
+    <a class="btn" href="https://deploy.workers.cloudflare.com/?url=https://github.com/Jakobbarnwell/whereabouts">Deploy</a>
+  </div>
+</footer>
+
+<script src="assets/map-data.js" defer></script>
+<script src="assets/map.js" defer></script>
+<script src="assets/site.js" defer></script>
+</body>
+</html>
