@@ -395,16 +395,16 @@ html:not(.js) .cue { display: none; }
 html:not(.js) .more { display: none; }
 .js .drawer.open { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows 0.6s var(--ease), visibility 0s; }
 .drawer > div { overflow: hidden; min-height: 0; }
-.flow { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 3vw, 48px); padding-top: 56px; }
-.flow::before { content: ""; position: absolute; top: 79px; left: 24px; right: calc(33.3% - 24px); border-top: 1.5px dashed rgba(var(--ink-rgb), 0.28); }
-.flow li { position: relative; }
-.flow .node { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--ink); background: var(--panel); box-shadow: 0 0 0 1px rgba(var(--ink-rgb), 0.14), 0 10px 22px -14px var(--shade); }
+.flow { --fgap: clamp(24px, 3vw, 48px); position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--fgap); padding-top: 48px; }
+.flow li { position: relative; display: flex; flex-direction: column; align-items: flex-start; }
+.flow li:not(:last-child)::after { content: ""; position: absolute; top: 24px; left: 56px; right: calc(-1 * var(--fgap) + 8px); border-top: 1.5px dashed rgba(var(--ink-rgb), 0.28); }
+.flow .node { position: relative; display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 20px; border-radius: 50%; color: var(--ink); background: var(--panel); box-shadow: 0 0 0 1px rgba(var(--ink-rgb), 0.14), 0 10px 22px -14px var(--shade); }
 .flow .node svg { width: 24px; height: 24px; fill: currentColor; }
-.flow h3 { margin-top: 22px; font-size: 22px; font-weight: 500; letter-spacing: -0.015em; }
-.flow p { margin-top: 8px; font-size: 17px; color: var(--muted); max-width: 22em; }
+.flow h3 { font-size: 22px; font-weight: 500; letter-spacing: -0.015em; }
+.flow p { margin-top: 8px; margin-bottom: 18px; font-size: 17px; color: var(--muted); max-width: 22em; }
 .chip {
   display: inline-block;
-  margin-top: 16px;
+  margin-top: auto;
   padding: 8px 12px;
   border-radius: 10px;
   font-size: 14px;
@@ -533,7 +533,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   .ways li { padding: 28px 0; }
   .ways h3 { gap: 14px; font-size: 23px; }
   .flow { gap: 36px; padding-top: 40px; }
-  .flow::before { top: 64px; bottom: 64px; left: 23px; right: auto; border-top: 0; border-left: 1.5px dashed rgba(var(--ink-rgb), 0.28); }
+  .flow li:not(:last-child)::after { top: 56px; bottom: -28px; left: 23px; right: auto; border-top: 0; border-left: 1.5px dashed rgba(var(--ink-rgb), 0.28); }
   .flow li { padding-left: 68px; }
   .flow .node { position: absolute; left: 0; top: 0; }
   .flow h3 { margin-top: 8px; }
@@ -762,7 +762,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
         <li>
           <h3>You settle somewhere for more than 10 minutes</h3>
           <div class="ex">
-            <p class="say dot"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Btw, last metro tonight from Abbesses is at 00:41.</p>
+            <p class="say dot"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>I see you're still out in Montmartre. Just FYI, last metro home tonight leaves Abbesses at 00:41. Get home safe!</p>
           </div>
         </li>
         <li>
