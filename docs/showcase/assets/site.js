@@ -59,11 +59,11 @@
         addBubble(kind, el, TL.mail[0], TL.mail[1]);
         return;
       }
-      var to = n + 0.8;
+      var to = n + 0.84;
       for (var j = k + 1; j < says.length; j++) {
         if (says[j].classList.contains("dot")) {
           var next = TL.said[says[j].getAttribute("data-said")];
-          to = kind === "dot" ? next : Math.min(to, next + 0.3);
+          to = kind === "dot" ? next - 0.055 : Math.min(to, next + 0.36);
           break;
         }
       }
@@ -141,20 +141,28 @@
     }
     return best;
   }
-  function anchor(n) {
+  function anchor(n, t) {
     var r = geo.heads[n - 1].getBoundingClientRect(), d = geo.dock;
     var pw = Math.max(geo.ic, d.f1 * pillLoose / 100);
     var headH = geo.ic + 5 + d.f1 * pillRatio / 2;
+    if (n === 1) {
+      var a1 = geo.tall
+        ? { x: 24 + pw / 2, y: 108 + headH, align: 0 }
+        : { x: r.left + pw / 2, y: r.bottom + 20 + headH, align: 0 };
+      var a2 = geo.tall
+        ? { x: geo.vw - 24 - pw / 2, y: 126 + headH, align: 1 }
+        : { x: Math.max(geo.col + 24, geo.vw * 0.43), y: Math.min(geo.vh - 195, Math.max(250, geo.vh * 0.6)) + headH, align: 0.35 };
+      var k2 = ease(sat((t - (TL.fire - 0.055)) / 0.06));
+      return { x: a1.x + (a2.x - a1.x) * k2, y: a1.y + (a2.y - a1.y) * k2, align: a1.align + (a2.align - a1.align) * k2 };
+    }
     if (geo.tall) {
       if (n === 2) return { x: geo.vw - 24 - pw / 2, y: 98 + headH, align: 1 };
       if (n === 3) return { x: geo.vw * 0.5, y: 126 + headH, align: 0.5 };
-      if (n === 4) return { x: Math.min(geo.vw - 24 - pw / 2, geo.vw * 0.7), y: 102 + headH, align: 0.75 };
-      return { x: 24 + pw / 2, y: 108 + headH, align: 0 };
+      return { x: Math.min(geo.vw - 24 - pw / 2, geo.vw * 0.7), y: 102 + headH, align: 0.75 };
     }
     if (n === 2) return { x: geo.vw - Math.max(150, geo.vw * 0.14), y: Math.min(geo.vh - 200, Math.max(240, geo.vh * 0.58)) + headH, align: 1 };
     if (n === 3) return { x: geo.vw - Math.max(150, geo.vw * 0.15), y: Math.max(115, geo.vh * 0.17) + headH, align: 1 };
-    if (n === 4) return { x: Math.max(geo.col + 90, geo.vw * 0.56), y: Math.max(100, geo.vh * 0.18) + headH, align: 0.5 };
-    return { x: r.left + pw / 2, y: r.bottom + 20 + headH, align: 0 };
+    return { x: Math.max(geo.col + 90, geo.vw * 0.56), y: Math.max(100, geo.vh * 0.18) + headH, align: 0.5 };
   }
   function dock() {
     if (!geo || !pill || !word) return;
@@ -163,7 +171,7 @@
     if (!reduced && y < 1) p = 0;
     var e = ease(sat((p - 0.45) / 0.55));
     var sp = speakAt(lastT);
-    var A = sp.k > 0 ? anchor(sp.n) : null;
+    var A = sp.k > 0 ? anchor(sp.n, lastT) : null;
     var key = [Math.round(p * 1000), reduced, Math.round(y), Math.round(sp.k * 1000), sp.n, A ? Math.round(A.x) + "," + Math.round(A.y) : ""].join("|");
     if (key === dockAt) return;
     dockAt = key;
@@ -233,11 +241,11 @@
     shop: [[TL.ring[0], 2.74]],
     cafe: [[TL.route[0] + 0.06, 2.9]],
     work: [[2.8, 4.0]],
-    paris: [[3.88, 4.3]],
-    tokyo: [[4.12, 4.4]],
-    haneda: [[4.42, 4.6]],
+    paris: [[3.88, 4.26]],
+    tokyo: [[4.1, 4.35]],
+    haneda: [[4.36, 4.54]],
     hotel: [[TL.train[1] - 0.02, 4.8]],
-    clock: [[TL.dwell[0] + 0.005, TL.dwell[1] + 0.06]]
+    clock: [[TL.dwell[0] + 0.005, TL.dwell[1] + 0.14]]
   };
   var tagState = {};
   function place(name, on, p, mode) {
@@ -458,7 +466,11 @@
   function nextStop() {
     var y = window.scrollY || window.pageYOffset || 0, g = geo;
     var stops = [g.prime];
-    g.ch.forEach(function (c) { stops.push(c.top + Math.max(0, c.h - g.pin) * 0.69 / TL.pin); });
+    var beats = [[0.24, 0.62], [0.48], [0.58], [0.6]];
+    g.ch.forEach(function (c, i) {
+      var spanY = Math.max(0, c.h - g.pin);
+      (beats[i] || [0.6]).forEach(function (dt) { stops.push(c.top + spanY * dt / TL.pin); });
+    });
     stops.push(g.rest);
     for (var i = 0; i < stops.length; i++) if (stops[i] > y + 24) return stops[i];
     return null;

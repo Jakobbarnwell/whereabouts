@@ -150,24 +150,24 @@
 
   var TL = {
     pin: 0.7,
-    mail: [1.0, 1.1],
-    ring: [1.12, 1.24],
-    walk1: [1.28, 1.64],
+    mail: [1.0, 1.14],
+    ring: [1.14, 1.24],
+    walk1: [1.28, 1.54],
     ask: 2.0,
-    route: [2.02, 2.18],
-    cafe: 2.16,
-    walk2: [2.3, 2.62],
-    walk3: [3.0, 3.28],
-    dwell: [3.3, 3.62],
-    fly: [4.02, 4.34],
-    land: [4.43, 4.48],
-    train: [4.5, 4.62],
-    hotel: [4.6, 4.69],
+    route: [2.02, 2.16],
+    cafe: 2.14,
+    walk2: [2.28, 2.6],
+    walk3: [3.0, 3.2],
+    dwell: [3.21, 3.44],
+    fly: [4.02, 4.3],
+    land: [4.36, 4.41],
+    train: [4.43, 4.55],
+    hotel: [4.53, 4.62],
     end: 5.2
   };
   TL.fire = TL.walk1[0] + (TL.walk1[1] - TL.walk1[0]) * shopPath.enter(P.shop, RING) / shopPath.len;
-  TL.dry = [TL.fire + 0.1, TL.fire + 0.24];
-  TL.said = { mail: TL.mail[0], set: 1.19, fire: TL.fire + 0.015, cafe: TL.cafe, dwell: TL.dwell[1], land: TL.land[0] + 0.02 };
+  TL.dry = [TL.fire + 0.14, TL.fire + 0.28];
+  TL.said = { mail: TL.mail[0], set: 1.16, fire: TL.fire + 0.015, cafe: TL.cafe, dwell: TL.dwell[1], land: TL.land[0] + 0.02 };
 
   function snap(t) {
     if (t < 0.75) return 0;
@@ -185,10 +185,10 @@
     [2.98, { x: -69, y: 173, w: 1300 }],
     [3.7, { x: -69, y: 173, w: 1300 }],
     [4.0, { x: 4.6e6, y: 0.75e6, w: 12.6e6 }],
-    [4.34, { x: 5.4e6, y: 0.45e6, w: 12e6 }],
-    [4.47, { x: HANEDA[0] - 2800, y: HANEDA[1] + 4600, w: 19000 }],
-    [4.56, { x: HANEDA[0] - 2800, y: HANEDA[1] + 4600, w: 19000 }],
-    [4.68, { x: HOTEL[0] + 250, y: HOTEL[1] + 150, w: 1500 }],
+    [4.3, { x: 5.4e6, y: 0.45e6, w: 12e6 }],
+    [4.41, { x: HANEDA[0] - 2800, y: HANEDA[1] + 4600, w: 19000 }],
+    [4.5, { x: HANEDA[0] - 2800, y: HANEDA[1] + 4600, w: 19000 }],
+    [4.62, { x: HOTEL[0] + 250, y: HOTEL[1] + 150, w: 1500 }],
     [4.74, { x: HOTEL[0] + 250, y: HOTEL[1] + 150, w: 1500 }],
     [5.0, { x: 5.0e6, y: 0.55e6, w: 13.6e6 }],
     [99, { x: 5.0e6, y: 0.55e6, w: 13.6e6 }]
