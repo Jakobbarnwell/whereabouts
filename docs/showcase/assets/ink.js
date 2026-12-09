@@ -161,7 +161,7 @@
     hotel: HOTEL
   };
   var RING = 490;
-  var LEAVE_RING = 200;
+  var LEAVE_RING = 130;
 
   var TL = {
     pin: 0.7,
@@ -883,12 +883,12 @@
 
       var found = live ? ease(sat((age - 1.7) / 0.7)) : 1;
       marks.push({ x: P.home[0], y: P.home[1], r: 70, min: 5, grow: live ? ease(sat((age - 2.4) / 2.6)) : 1, dens: 0.6, col: [1, 0], seed: 0.13 });
-      if (t >= TL.leaveRing[0]) {
+      if (t >= 5.95) {
         var lDryK = span(t, TL.leaveDry);
         var lFlash = t >= TL.leaveFire ? 1 - span(t, [TL.leaveFire, TL.leaveFire + 0.1]) : 0;
-        var lDens = (0.5 + 0.5 * lFlash) * (1 - ease(lDryK));
+        var lDens = (0.62 + 0.25 * lFlash) * (1 - ease(lDryK));
         if (lDens > 0.003) {
-          marks.push({ x: P.work[0], y: P.work[1], r: LEAVE_RING * (1 + 0.05 * lDryK), ring: true, band: 0.05 + 0.05 * lDryK, sweep: span(t, TL.leaveRing) * 1.03, dens: lDens, col: [1, 0], seed: 0.64 });
+          marks.push({ x: P.work[0], y: P.work[1], r: LEAVE_RING, min: 6, grow: ease(span(t, [5.98, 6.14])), dens: lDens, col: [1, 0], seed: 0.37 });
         }
       }
       if (t >= TL.dwell[0] && t < 4.5) marks.push({ x: P.work[0], y: P.work[1], r: 90, min: 6, grow: ease(span(t, TL.dwell)), dens: 0.62, col: [1, 0], seed: 0.37 });
