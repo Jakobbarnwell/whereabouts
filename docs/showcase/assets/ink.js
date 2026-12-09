@@ -808,9 +808,16 @@
       S.dirty = true;
     }
 
+    var fly = null;
     function camera(t) {
-      var c = camAt(t), x = c.x, w = c.w;
-      if (!S.reduced && t < 1) {
+      var c = camAt(t);
+      if (fly) {
+        var fp = sat((S.clock - fly.t0) / fly.dur);
+        if (fp >= 1) fly = null;
+        else c = fly.fn(ease(fp));
+      }
+      var x = c.x, w = c.w;
+      if (!S.reduced && t < 1 && !fly) {
         var iz = 1 - ease(sat((S.clock - S.born - 1.1) / 2.6));
         w *= 1 + 0.32 * iz * (1 - sat(t / 0.62));
       }
@@ -921,9 +928,15 @@
       S.clock += dt;
       var prev = S.t;
       if (S.reduced) {
+        fly = null;
         S.t = snap(S.target);
       } else if (Math.abs(S.target - S.t) > 1.3) {
+        var fromCam = current ? { x: current.cam.x, y: current.cam.y, w: current.cam.w } : camAt(S.t);
         S.t = S.target;
+        var toCam = camAt(S.t);
+        if (Math.hypot(toCam.x - fromCam.x, toCam.y - fromCam.y) > 20 || Math.abs(toCam.w - fromCam.w) > 20) {
+          fly = { fn: zoomPath(fromCam, toCam), t0: S.clock, dur: 0.95 };
+        }
       } else {
         S.t += (S.target - S.t) * (1 - Math.exp(-dt * 7.5));
         if (Math.abs(S.target - S.t) < 0.0004) S.t = S.target;

@@ -588,10 +588,10 @@
     var start = window.scrollY || window.pageYOffset || 0;
     var delta = Math.round(target) - start;
     if (Math.abs(delta) < 1) return;
-    var t0 = performance.now(), dur = 560;
+    var t0 = performance.now(), dur = 820;
     function step(now) {
       var p = sat((now - t0) / dur);
-      var k = 1 - Math.pow(1 - p, 3);
+      var k = ease(p);
       window.scrollTo(0, Math.round(start + delta * k));
       if (p < 1) scrollAnim = requestAnimationFrame(step);
       else scrollAnim = 0;
@@ -602,6 +602,7 @@
     cue.addEventListener("click", function () {
       if (!geo) return;
       if (!heroReady) { heroReady = true; measure(); }
+      if (api) api.setTarget(evalPlay(active, 0), false);
       showCue(false);
       smoothTo(geo.stageTop);
     });
@@ -628,7 +629,8 @@
     e.preventDefault();
     if (Math.abs(e.deltaY) < 4) return;
     if (!heroReady && snapDown) { heroReady = true; measure(); }
-    wheelLock = now + 720;
+    if (api) api.setTarget(snapDown ? evalPlay(active, 0) : 0, false);
+    wheelLock = now + 900;
     showCue(false);
     smoothTo(snapDown ? geo.stageTop : 0);
   }, { passive: false });
