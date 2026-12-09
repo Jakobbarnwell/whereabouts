@@ -131,14 +131,14 @@ h1 { font-size: var(--t-display); line-height: 1.04; letter-spacing: -0.035em; }
 .ui-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ui-title { font-size: 15px; font-weight: 600; letter-spacing: -0.015em; }
 .ui-kicker { font-size: 12px; color: var(--muted); font-weight: 500; }
-.segmented { display: inline-flex; background: var(--seg-bg); border: 1px solid var(--line); border-radius: 9px; padding: 3px; gap: 2px; }
+.segmented { display: inline-flex; background: var(--seg-bg); border: 1px solid var(--line); border-radius: 9px; padding: 2px; gap: 2px; }
 .segmented button {
   font: 500 13px/1 var(--sans); color: var(--muted);
-  border: 0; background: transparent; padding: 8px 11px; border-radius: 6px; cursor: pointer;
+  border: 0; background: transparent; padding: 6px 12px; border-radius: 7px; cursor: pointer;
   transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 .segmented button:hover { color: var(--ink); }
-.segmented button[aria-pressed="true"] { background: var(--seg-on); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--seg-ring), 0 1px 2px var(--seg-lift); }
+.segmented button[aria-pressed="true"] { background: var(--seg-on); color: var(--ink); font-weight: 500; box-shadow: 0 0 0 1px var(--seg-ring), 0 1px 2px var(--seg-lift); }
 .seen { margin-top: 16px; background: var(--surface); border-radius: 10px; padding: 20px; min-height: 196px; display: flex; flex-direction: column; transition: opacity 160ms ease; }
 .seen.out { opacity: 0; }
 .seen-state { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
@@ -366,7 +366,7 @@ footer { padding: 48px 0 28px; margin-top: 24px; border-top: 1px solid var(--lin
         <div class="step-body">
           <ol>
             <li>Install the free <strong>Traccar Client</strong> app on your iPhone or Android.</li>
-            <li>On another screen, tap the <strong>QR icon</strong> in Traccar Client and scan the code on your setup page. Setting up on this phone? Tap <strong>Copy URL</strong> on your setup page and paste it into <strong>Server URL</strong> in Traccar Client.</li>
+            <li>Open your setup page on a computer or second screen, then tap the <strong>QR icon</strong> in Traccar Client on your phone to scan it. Setting up on this phone alone? Tap <strong>Copy URL</strong> on your setup page and paste it into <strong>Server URL</strong> in Traccar Client.</li>
             <li>Turn <strong>Service status</strong> on and allow background location.</li>
           </ol>
           <details>
@@ -483,7 +483,7 @@ footer { padding: 48px 0 28px; margin-top: 24px; border-top: 1px solid var(--lin
     <div class="privacy-grid">
       <div class="sec-head">
         <h2 id="privacy-title">Your location stays yours</h2>
-        <p class="sec-intro">Hosted in your own free Cloudflare account with no Whereabouts backend — only uncached place-name lookups call OpenStreetMap (Nominatim) and are cached on your server.</p>
+        <p class="sec-intro">Hosted in your own free Cloudflare account with no Whereabouts backend — only uncached place-name lookups send coordinates (or geofence addresses) to OpenStreetMap (Nominatim) and cache results on your server.</p>
       </div>
       <div>
         <div class="privacy-panel">
@@ -497,7 +497,7 @@ footer { padding: 48px 0 28px; margin-top: 24px; border-top: 1px solid var(--lin
           </div>
           <div class="privacy-row">
             <h3>30-day memory &amp; cached map lookups</h3>
-            <p>Raw location pings auto-delete after 30 days. Turning coordinates into street and city names uses OpenStreetMap Nominatim and caches familiar places on your server so repeat stays make no external calls.</p>
+            <p>Raw location pings auto-delete after 30 days. Turning coordinates into street and city names sends uncached ~11 m cells to OpenStreetMap Nominatim and caches them on your server so stationary stays inside a cached cell make no external calls.</p>
           </div>
         </div>
 
