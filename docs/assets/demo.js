@@ -58,7 +58,7 @@
   var arcTop = flight.pts.reduce(function (m, p) { return Math.min(m, p[1]); }, 0);
 
   var T = {
-    parcel: { mail: [0.5, 2.6], shop: 2.8, ring: [2.9, 3.9], set: [3.7, 6.2], walk: [6.4, 10.4], end: 14 },
+    parcel: { shop: 0.4, ring: [0.5, 1.5], set: [1.3, 3.8], walk: [4.0, 8.0], end: 11.5 },
     nearby: { ask: 0.5, ping: [1.6, 2.5], route: [2.4, 3.2], reply: 3.1, walk: [4.6, 7.4], end: 10 },
     work: { walk: [0.4, 3.4], dwell: [3.5, 6.0], reply: 6.1, end: 11 },
     travel: { fly: [0.6, 3.8], land: 3.8, reply: 4.2, end: 10 },
@@ -84,7 +84,7 @@
       layers: ["minor", "mid", "major"],
       still: T.parcel.fire + 1.4,
       marks: [{ k: "shop", at: P.shop, label: "Parcel shop", side: "l" }],
-      bubbles: { mail: T.parcel.mail, set: T.parcel.set, fire: [T.parcel.fire + 0.1, 99] },
+      bubbles: { set: T.parcel.set, fire: [T.parcel.fire + 0.1, 99] },
       draw: function (S, t) {
         var c = T.parcel, d = span(t, c.walk[0], c.walk[1]) * shop.len;
         S.mark("shop", span(t, c.shop, c.shop + 0.3));

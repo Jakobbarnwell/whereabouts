@@ -12,10 +12,10 @@
   function ease(v) { return v < 0.5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2; }
 
   var PLAY = {
-    1: { dur: 14.7, pts: [[0, 1.0], [2.4, 1.13], [2.85, 1.17], [5.4, 1.27], [8.7, 1.44], [9.9, 1.54], [14.7, 1.66]] },
+    1: { dur: 13.2, pts: [[0, 1.14], [0.9, 1.18], [4.2, 1.28], [7.6, 1.44], [8.8, 1.54], [13.2, 1.66]] },
     2: { dur: 10.2, pts: [[0, 1.97], [1.95, 2.02], [3.15, 2.16], [4.5, 2.28], [7.8, 2.6], [10.2, 2.66]] },
     3: { dur: 9.6, pts: [[0, 3.0], [2.7, 3.2], [4.5, 3.44], [5.25, 3.52], [9.6, 3.66]] },
-    4: { dur: 12.3, pts: [[0, 4.0], [3.6, 4.3], [5.25, 4.41], [6.75, 4.45], [9.3, 4.62], [12.3, 4.68]] }
+    4: { dur: 11.1, pts: [[0, 4.0], [2.4, 4.3], [4.05, 4.41], [5.55, 4.45], [8.1, 4.62], [11.1, 4.68]] }
   };
 
   function evalPlay(ch, s) {
@@ -581,11 +581,43 @@
     armCue(reduced ? 0 : 250);
   }
 
+  var wheelLock = 0, jumping = 0;
+  function updateSnapLock() {
+    if (!geo) return;
+    var y = window.scrollY || window.pageYOffset || 0;
+    root.classList.toggle("snap-lock", performance.now() >= jumping && y < geo.stageTop - 16);
+  }
+  window.addEventListener("wheel", function (e) {
+    if (!geo || e.ctrlKey) return;
+    var now = performance.now();
+    if (now < jumping) return;
+    if (now < wheelLock) { e.preventDefault(); return; }
+    var y = window.scrollY || window.pageYOffset || 0;
+    var dir = e.deltaY > 0 ? 1 : e.deltaY < 0 ? -1 : 0;
+    if (!dir) return;
+    var snapDown = dir > 0 && y < geo.stageTop - 16;
+    var snapUp = dir < 0 && y > 4 && y <= geo.stageTop + 32;
+    if (!snapDown && !snapUp) return;
+    e.preventDefault();
+    if (Math.abs(e.deltaY) < 4) return;
+    if (!heroReady && snapDown) { heroReady = true; measure(); }
+    wheelLock = now + 720;
+    showCue(false);
+    window.scrollTo({ top: snapDown ? Math.round(geo.stageTop) : 0, behavior: reduced ? "auto" : "smooth" });
+  }, { passive: false });
+  all('a[href^="#"]').forEach(function (a) {
+    a.addEventListener("click", function () {
+      jumping = performance.now() + 900;
+      root.classList.remove("snap-lock");
+    });
+  });
+
   function onScroll() {
     if (!heroReady && (window.scrollY || window.pageYOffset || 0) > 1) {
       heroReady = true;
       measure();
     }
+    updateSnapLock();
     if (cue) {
       showCue(false);
       armCue(reduced ? 200 : 400);
@@ -598,6 +630,7 @@
       scheduleFallback();
     }
   }
+  updateSnapLock();
   window.addEventListener("scroll", onScroll, { passive: true });
 
   var resizeRaf = 0, lastW = window.innerWidth, lastH = window.innerHeight;

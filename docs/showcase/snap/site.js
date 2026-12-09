@@ -12,7 +12,7 @@
   function ease(v) { return v < 0.5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2; }
 
   var PLAY = {
-    1: { dur: 9.8, pts: [[0, 1.0], [1.6, 1.13], [1.9, 1.17], [3.6, 1.27], [5.8, 1.44], [6.6, 1.54], [9.8, 1.66]] },
+    1: { dur: 8.4, pts: [[0, 1.14], [0.6, 1.18], [2.6, 1.28], [4.9, 1.44], [5.8, 1.54], [8.4, 1.66]] },
     2: { dur: 6.8, pts: [[0, 1.97], [1.3, 2.02], [2.1, 2.16], [3.0, 2.28], [5.2, 2.6], [6.8, 2.66]] },
     3: { dur: 7.2, pts: [[0, 3.0], [1.8, 3.2], [3.8, 3.44], [4.3, 3.52], [7.2, 3.66]] },
     4: { dur: 8.2, pts: [[0, 4.0], [2.4, 4.3], [3.5, 4.41], [4.5, 4.45], [6.2, 4.62], [8.2, 4.68]] }
@@ -635,13 +635,14 @@
     if (!geo || e.ctrlKey) return;
     var now = performance.now();
     if (now < jumping) return;
+    if (now < wheelLock) { e.preventDefault(); return; }
     var y = window.scrollY || window.pageYOffset || 0;
     var dir = e.deltaY > 0 ? 1 : e.deltaY < 0 ? -1 : 0;
     if (!dir) return;
     var inStory = y < geo.rest - 16 || (dir < 0 && y <= geo.rest + 32);
     if (!inStory) return;
     e.preventDefault();
-    if (Math.abs(e.deltaY) < 4 || now < wheelLock) return;
+    if (Math.abs(e.deltaY) < 4) return;
     stepBy(dir);
   }, { passive: false });
   all('a[href^="#"]').forEach(function (a) {
