@@ -224,7 +224,7 @@
       if (tab === 4) return { x: geo.vw - 24 - pw / 2, y: 108 + headH, align: 1 };
       return { x: Math.min(geo.vw - 24 - pw / 2, geo.vw * 0.7), y: 94 + headH, align: 0.75 };
     }
-    if (tab === 1) return { x: geo.vw - Math.max(150, geo.vw * 0.14), y: Math.min(geo.vh - 200, Math.max(240, geo.vh * 0.58)) + headH, align: 1 };
+    if (tab === 1) return { x: Math.max(geo.col + 85, geo.vw * 0.53), y: Math.max(100, geo.vh * 0.14) + headH, align: 0.25 };
     if (tab === 2) return { x: Math.max(geo.col + 80, geo.vw * 0.52), y: Math.min(geo.vh - 195, Math.max(250, geo.vh * 0.58)) + headH, align: 0.3 };
     if (tab === 3) return { x: geo.vw - Math.max(150, geo.vw * 0.15), y: Math.max(115, geo.vh * 0.17) + headH, align: 1 };
     if (tab === 4) return { x: Math.max(geo.col + 90, geo.vw * 0.56), y: Math.min(geo.vh - 195, Math.max(250, geo.vh * 0.56)) + headH, align: 0.35 };
