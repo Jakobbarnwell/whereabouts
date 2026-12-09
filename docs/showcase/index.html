@@ -360,7 +360,6 @@ html:not(.js) .cue { display: none; }
 .sec { padding: clamp(96px, 16vh, 170px) var(--m); }
 .sec h2 { font-size: clamp(40px, 4.6vw, 72px); line-height: 1; font-weight: 500; letter-spacing: -0.04em; }
 
-.how .lead { margin-top: 28px; max-width: 17em; font-size: clamp(28px, 3.2vw, 48px); line-height: 1.14; letter-spacing: -0.025em; color: var(--ink); text-wrap: balance; }
 .ways { margin-top: 56px; counter-reset: w; border-top: 1px solid var(--line); }
 .ways li { counter-increment: w; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 22px clamp(32px, 5vw, 96px); align-items: center; padding: 36px 0; border-bottom: 1px solid var(--line); }
 .ways h3 { display: flex; align-items: baseline; gap: 20px; font-size: clamp(24px, 2.3vw, 34px); line-height: 1.14; font-weight: 500; letter-spacing: -0.022em; text-wrap: balance; }
@@ -657,7 +656,6 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   <div class="rest" id="rest">
     <section class="sec how" id="how" aria-labelledby="how-h">
       <h2 id="how-h">How it works</h2>
-      <p class="lead"><span data-agent-text="Name">Your dot</span> gets your location in three ways.</p>
       <ol class="ways">
         <li>
           <h3>You settle somewhere for more than 10 minutes</h3>
@@ -673,7 +671,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
           </div>
         </li>
         <li>
-          <h3>You enter or leave an area <span data-agent-text="name">your dot</span> is watching</h3>
+          <h3><span>You enter or leave an area <span data-agent-text="name">your dot</span> is watching</span></h3>
           <div class="ex">
             <p class="say you">Remind me to grab milk on the way home.</p>
             <p class="say dot"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Will do. I'll ping you when you leave work.</p>
