@@ -7,8 +7,8 @@
   var AGENTS = [
     {
       key: "dot", icon: "openai", menu: "Dot", by: "ChatGPT", events: true,
-      name: "your dot", Name: "Your dot", my: "my dot", label: "Your dot", app: "ChatGPT", need: "ChatGPT",
-      step: "In ChatGPT, open plugins, tap <strong>+</strong> and choose <strong>Add custom MCP server</strong>. Paste your page's address with <code>/mcp</code> on the end, pick <strong>OAuth</strong>, approve with your passphrase, and turn it on for your dot.",
+      name: "your Dot", Name: "Your Dot", my: "my Dot", label: "Your Dot", app: "ChatGPT", need: "ChatGPT",
+      step: "In ChatGPT, open plugins, tap <strong>+</strong> and choose <strong>Add custom MCP server</strong>. Paste your page's address with <code>/mcp</code> on the end, pick <strong>OAuth</strong>, approve with your passphrase, and turn it on for your Dot.",
       link: ["https://chatgpt.com/plugins", "Open ChatGPT plugins"],
       secret: "Paste it into ChatGPT and pick <strong>No authentication</strong>."
     },
