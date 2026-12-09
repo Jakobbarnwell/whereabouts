@@ -325,14 +325,13 @@
   }
 
   var WINDOWS = {
-    shop: [[TL.ring[0], 1.85]],
-    cafe: [[TL.route[0] + 0.06, 2.85]],
+    shop: [[TL.ring[0], 1.85], [2.96, 3.25]],
+    cafe: [[TL.route[0] + 0.06, 2.85], [1.1, 1.5]],
     work: [[2.96, 3.85], [5.95, 6.85]],
     paris: [[3.88, 4.26]],
     tokyo: [[4.1, 4.35]],
     haneda: [[4.36, 4.54]],
-    hotel: [[TL.train[1] - 0.02, 4.8]],
-    clock: [[TL.dwell[0] + 0.005, TL.dwell[1] + 0.14]]
+    hotel: [[TL.train[1] - 0.02, 4.8]]
   };
   var tagState = {};
   function place(name, on, p, mode) {
