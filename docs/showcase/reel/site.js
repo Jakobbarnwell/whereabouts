@@ -88,7 +88,7 @@
       for (var j = k + 1; j < says.length; j++) {
         if (says[j].classList.contains("dot")) {
           var next = TL.said[says[j].getAttribute("data-said")];
-          to = kind === "dot" ? next - 0.06 : base === 6 ? TL.leaveWalk[0] + 0.04 : Math.min(to, next + 0.36);
+          to = kind === "dot" ? next - 0.06 : base === 6 ? TL.leaveWalk[0] + 0.04 : base === 2 ? TL.walk2[0] + 0.04 : Math.min(to, next + 0.36);
           break;
         }
       }
