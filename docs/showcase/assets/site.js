@@ -20,13 +20,14 @@
   all("[data-tag]").forEach(function (el) { tagEls[el.getAttribute("data-tag")] = el; });
   var clockNum = tagEls.clock.querySelector("span");
   var pill = document.querySelector(".dotpill");
-  var word = document.querySelector("h1 .dw");
+  var word = document.querySelector("h1 .pick-name");
   var gh = document.querySelector(".gh");
   var fxRoot = document.getElementById("talkfx");
   var hero = document.querySelector(".hero");
 
   var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   var tallQuery = window.matchMedia("(max-width: 759px), (max-aspect-ratio: 9/10)");
+  var darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
   var reduced = motion.matches;
 
   function fill(into, el) {
@@ -49,7 +50,7 @@
     return b;
   }
   var heroSay = document.querySelector("[data-fx=hero]");
-  var heroBubble = heroSay ? addBubble("dot", heroSay, -1, 0.64) : null;
+  var heroBubble = heroSay ? addBubble("dot", heroSay, -1, 0.5) : null;
   chapters.forEach(function (c, i) {
     var n = i + 1;
     var says = all(".say", c);
@@ -60,7 +61,7 @@
         addBubble(kind, el, TL.mail[0], TL.mail[1]);
         return;
       }
-      var to = n + 0.86;
+      var to = n + 0.8;
       for (var j = k + 1; j < says.length; j++) {
         if (says[j].classList.contains("dot")) {
           var next = TL.said[says[j].getAttribute("data-said")];
@@ -93,6 +94,8 @@
     var g = gh.getBoundingClientRect();
     var wr = word.getBoundingClientRect();
     var ic = parseFloat(window.getComputedStyle(pill).getPropertyValue("--ic")) || 56;
+    geo.ic = ic;
+    geo.heads = chapters.map(function (c) { return c.querySelector(".talk") ? c.querySelector("h2") : null; });
     var f1 = tall ? 16 : 18;
     geo.dock = {
       f0: parseFloat(window.getComputedStyle(word).fontSize) || 60,
@@ -106,14 +109,27 @@
     geo.heroTop = hero.getBoundingClientRect().top + y;
     var prime = document.querySelector(".prime").getBoundingClientRect();
     geo.prime = prime.top + y + Math.max(0, prime.height - geo.vh) / 2;
-    var btn = document.querySelector(".hero .btn").getBoundingClientRect();
-    geo.heroEnd = btn.bottom + y - geo.dock.bottom;
     bubbles.forEach(function (b) {
       b.w = b.inner.offsetWidth;
       b.h = b.inner.offsetHeight;
-      if (b.kind !== "you") b.rect = { x: b.el.offsetLeft + b.inner.offsetLeft, y: b.el.offsetTop + b.inner.offsetTop, w: b.w, h: b.h };
+      b.at = "";
     });
-    dockAt = -1;
+    var bw = heroBubble ? heroBubble.w / 2 + 16 : 0;
+    geo.heroEnd = 0;
+    all(".hero-in > *").forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (el.tagName === "H1" || el.tagName === "P") {
+        var rg = document.createRange();
+        rg.selectNodeContents(el);
+        r = rg.getBoundingClientRect();
+      }
+      if (r.width && r.right > vw / 2 - bw && r.left < vw / 2 + bw) geo.heroEnd = Math.max(geo.heroEnd, r.bottom + y - geo.dock.bottom - 6);
+    });
+    var big = document.querySelector(".prime .big");
+    var bigR = big.getBoundingClientRect(), pinR = big.closest(".pin").getBoundingClientRect();
+    var popY = prime.top + y + bigR.bottom - pinR.top - geo.vh * 0.8;
+    if (heroBubble) heroBubble.to = Math.max(0.05, popY / Math.max(1, geo.ch[0].top));
+    dockAt = "";
     dock();
   }
 
@@ -131,14 +147,33 @@
     return g.ch.length + 1 + Math.min(0.2, (y - g.rest) / g.vh * 0.2);
   }
 
-  var heroReady = false, docked = 0, dockAt = -1;
+  var heroReady = false, docked = 0, dockAt = "", lastT = 0;
+  var agent = { x: 0, y: 0, k: 0, top: 0, bottom: 0 };
+  function speakAt(t) {
+    var best = { k: 0, n: 0 };
+    for (var n = 1; n <= geo.heads.length; n++) {
+      if (!geo.heads[n - 1]) continue;
+      var k = ease(sat((t - (n - 0.12)) / 0.12)) * (1 - ease(sat((t - (n + 0.74)) / 0.14)));
+      if (k > best.k) best = { k: k, n: n };
+    }
+    return best;
+  }
+  function anchor(n) {
+    var r = geo.heads[n - 1].getBoundingClientRect(), d = geo.dock;
+    return {
+      x: r.left + Math.max(geo.ic, d.f1 * pillLoose / 100) / 2,
+      y: r.bottom + (geo.tall ? 14 : 20) + geo.ic + 5 + d.f1 * pillRatio / 2
+    };
+  }
   function dock() {
     if (!geo || !pill || !word) return;
     var y = window.scrollY || window.pageYOffset || 0;
     var p = reduced ? 1 : heroReady ? sat(y / Math.max(160, geo.vh * 0.26)) : 0;
     if (!reduced && y < 1) p = 0;
     var e = ease(sat((p - 0.45) / 0.55));
-    var key = Math.round(p * 1000) + (reduced ? 2000 : 0) + Math.round(y) * 4096;
+    var sp = speakAt(lastT);
+    var A = sp.k > 0 ? anchor(sp.n) : null;
+    var key = [Math.round(p * 1000), reduced, Math.round(y), Math.round(sp.k * 1000), sp.n, A ? Math.round(A.x) + "," + Math.round(A.y) : ""].join("|");
     if (key === dockAt) return;
     dockAt = key;
     docked = e;
@@ -156,6 +191,17 @@
     var yc = reduced ? d.y1 : (d.y0 - y) + (d.y1 - (d.y0 - y)) * ey;
     var cx = reduced ? d.x1 : d.x0 + (d.x1 - d.x0) * ex;
     var h = fs * pillRatio;
+    if (A) {
+      var kx = 1 - (1 - sp.k) * (1 - sp.k), ky = sp.k * sp.k;
+      cx += (A.x - cx) * kx;
+      yc += (A.y - yc) * ky;
+    }
+    agent.x = cx;
+    agent.y = yc;
+    agent.k = sp.k;
+    agent.top = yc - h / 2 - 5 - geo.ic / 2;
+    agent.bottom = yc + h / 2;
+    pill.classList.toggle("afloat", sp.k > 0.5);
     var w = fs * (pillTight + (pillLoose - pillTight) * e) / 100;
     pill.style.fontSize = fs.toFixed(2) + "px";
     pill.style.letterSpacing = (-0.04 * (1 - e)).toFixed(4) + "em";
@@ -172,7 +218,7 @@
     pill.style.letterSpacing = "0em";
     pillLoose = lb.getBoundingClientRect().width || pillLoose;
     pillRatio = (lb.offsetHeight || 120) / 100;
-    dockAt = -1;
+    dockAt = "";
   }
 
   var lastRest = -1;
@@ -243,10 +289,28 @@
     pill.classList.add("speak");
   }
 
+  function follow(b, t, vw) {
+    if (b.kind === "you" || t < b.from - 0.2 || (b.st !== "on" && !b.on && t > b.to + 0.3)) return;
+    var M = 12;
+    var left = agent.x - (b.w / 2 + (30 - b.w / 2) * agent.k);
+    left = Math.min(Math.max(left, M), vw - M - b.w);
+    var top = agent.bottom + 14;
+    var tx = Math.round(Math.min(Math.max(agent.x - left, 18), b.w - 18));
+    b.rect = { x: left, y: top, w: b.w, h: b.h };
+    var at = Math.round(left) + "," + Math.round(top) + "," + tx;
+    if (at === b.at) return;
+    b.at = at;
+    b.inner.style.setProperty("--tx", tx + "px");
+    b.inner.style.transformOrigin = tx + "px -10px";
+    if (b.kind === "mail") b.inner.style.setProperty("--up", Math.round(top - 10 - agent.top) + "px");
+    b.el.style.transform = "translate3d(" + Math.round(left) + "px," + Math.round(top) + "px,0)";
+  }
+
   function setBubbles(info) {
     if (!geo) return;
     var t = info.t, you = info.at.you, vw = window.innerWidth, vh = window.innerHeight;
     var dotOn = null;
+    bubbles.forEach(function (b) { follow(b, t, vw); });
     bubbles.forEach(function (b) {
       if (b.kind === "mail") {
         var st = t < b.from ? "" : t < b.to ? "on" : "gone";
@@ -310,7 +374,7 @@
     stills.forEach(function (img, i) { img.classList.toggle("on", i === k); });
   }
   function loadStills() {
-    var v = tallQuery.matches ? "tall" : "wide";
+    var v = (tallQuery.matches ? "tall" : "wide") + (darkQuery.matches ? "-dark" : "");
     stills.forEach(function (img) {
       var src = "assets/media/ink-" + img.getAttribute("data-k") + "-" + v + ".jpg";
       if (img.getAttribute("src") !== src) img.setAttribute("src", src);
@@ -345,6 +409,7 @@
   }
 
   function onFrame(info) {
+    lastT = info.t;
     setSaid(info.t);
     setRest(info.t);
     setTags(info);
@@ -377,10 +442,10 @@
   var cue = document.querySelector(".cue"), cueTimer = 0, cueOn = false;
   var cueAvoid = all(".hero-in, .card");
   function cueClear() {
-    var r = cue.getBoundingClientRect();
-    for (var i = 0; i < cueAvoid.length; i++) {
-      var a = cueAvoid[i].getBoundingClientRect();
-      if (a.bottom > r.top - 12 && a.top < r.bottom + 12 && a.right > r.left - 12 && a.left < r.right + 12) return false;
+    var r = cue.getBoundingClientRect(), avoid = cueAvoid.concat(all(".fx.on .fx-b"));
+    for (var i = 0; i < avoid.length; i++) {
+      var a = avoid[i].getBoundingClientRect();
+      if (a.bottom > r.top - 22 && a.top < r.bottom + 12 && a.right > r.left - 12 && a.left < r.right + 12) return false;
     }
     return true;
   }
@@ -455,9 +520,15 @@
   function onMotion() {
     reduced = motion.matches;
     if (api) api.setReduced(reduced);
-    dockAt = -1;
+    dockAt = "";
     dock();
   }
+  function onScheme() {
+    if (!api) loadStills();
+  }
+  if (darkQuery.addEventListener) darkQuery.addEventListener("change", onScheme);
+  else if (darkQuery.addListener) darkQuery.addListener(onScheme);
+  document.addEventListener("agentchange", onResize);
   if (motion.addEventListener) motion.addEventListener("change", onMotion);
   else if (motion.addListener) motion.addListener(onMotion);
 

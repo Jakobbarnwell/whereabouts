@@ -245,13 +245,14 @@
     "varying vec2 vUv;",
     "uniform vec3 uPaper;",
     "uniform float uDpr;",
+    "uniform float uDark;",
     NOISE,
     "void main() {",
     "  vec2 p = gl_FragCoord.xy / uDpr;",
     "  float fib = vn(vec2(p.x * 0.8, p.y * 0.08)) * 0.5 + vn(vec2(p.x * 0.06, p.y * 0.7)) * 0.5;",
     "  float grain = h21(floor(gl_FragCoord.xy));",
     "  float cloud = vn(p * 0.0035) * 0.6 + vn(p * 0.01) * 0.4;",
-    "  vec3 c = uPaper * (0.988 + 0.018 * fib + 0.01 * grain - 0.02 * cloud);",
+    "  vec3 c = uPaper * (0.988 + 0.018 * fib + 0.01 * grain - 0.02 * cloud) + uDark * (0.007 * fib + 0.006 * grain - 0.004 * cloud);",
     "  vec2 q = vUv - 0.5;",
     "  c *= 1.0 - 0.07 * dot(q, q);",
     "  gl_FragColor = vec4(c, 1.0);",
@@ -369,6 +370,8 @@
     "uniform vec3 uAbsB;",
     "uniform vec2 uPan;",
     "uniform float uDpr;",
+    "uniform vec3 uGlow;",
+    "uniform float uDark;",
     NOISE,
     "void main() {",
     "  vec4 p = texture2D(uPig, vUv);",
@@ -376,7 +379,8 @@
     "  float gran = 0.9 + 0.2 * vn(g * 0.3);",
     "  float fl = 0.84 + 0.32 * vn(g * 0.03);",
     "  vec3 k = (uAbsA * p.r + uAbsB * p.g) * gran * fl;",
-    "  gl_FragColor = vec4(exp(-k), 1.0);",
+    "  vec3 a = exp(-k);",
+    "  gl_FragColor = vec4(mix(a, (1.0 - a) * uGlow, uDark), 1.0);",
     "}"
   ].join("\n");
 
@@ -419,15 +423,26 @@
   }
   function mix3(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
 
-  var PAPER = hex("#f3f1ea");
-  var INK = hex("#3f5661");
-  var WATER = hex("#4f7d93");
-  var DEEP = hex("#22495a");
-  var WARM = hex("#a5643f");
-  var WHITE = hex("#fdfcf8");
-  var CROWD = hex("#55606a");
-  var ABS_BLUE = [1.55, 0.92, 0.7];
-  var ABS_WARM = [0.26, 0.95, 1.3];
+  var THEMES = {
+    light: { paper: "#f8f7f4", ink: "#141413", water: "#5d5c57", crowd: "#8b8a85", halo: "#ffffff", absA: [1.3, 1.3, 1.24], absB: [0.86, 0.86, 0.84], glow: [0, 0, 0], dark: 0, lines: 1 },
+    dark: { paper: "#0e0e10", ink: "#f4f4f5", water: "#a6a6ad", crowd: "#76767e", halo: "#0e0e10", absA: [1.05, 1.05, 1.05], absB: [0.8, 0.8, 0.8], glow: [0.84, 0.84, 0.88], dark: 1, lines: 0.8 }
+  };
+  var PAPER, INK, WATER, CROWD, HALO, ABS_A, ABS_B, GLOW, DARK, LINES;
+  function setTheme(dark) {
+    var th = dark ? THEMES.dark : THEMES.light;
+    PAPER = hex(th.paper);
+    INK = hex(th.ink);
+    WATER = hex(th.water);
+    CROWD = hex(th.crowd);
+    HALO = hex(th.halo);
+    ABS_A = th.absA;
+    ABS_B = th.absB;
+    GLOW = th.glow;
+    DARK = th.dark;
+    LINES = th.lines;
+  }
+  var darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  setTheme(darkQuery.matches);
 
   function lineGeometry(lines) {
     var count = 0, l, i;
@@ -648,6 +663,7 @@
     this.attribs(pp, [["a_p", 2]], 2);
     gl.uniform3fv(pp.u.uPaper, PAPER);
     gl.uniform1f(pp.u.uDpr, k);
+    gl.uniform1f(pp.u.uDark, DARK);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.enable(gl.BLEND);
@@ -655,7 +671,8 @@
     gl.useProgram(this.p.line.p);
     for (i = 0; i < sc.lines.length; i++) this.drawLine(cam, sc.lines[i]);
 
-    gl.blendFunc(gl.DST_COLOR, gl.ZERO);
+    if (DARK) gl.blendFunc(gl.ONE_MINUS_DST_COLOR, gl.ONE);
+    else gl.blendFunc(gl.DST_COLOR, gl.ZERO);
     var pc = this.p.comp;
     gl.useProgram(pc.p);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.full);
@@ -663,8 +680,10 @@
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.fbo.tex);
     gl.uniform1i(pc.u.uPig, 0);
-    gl.uniform3fv(pc.u.uAbsA, ABS_BLUE);
-    gl.uniform3fv(pc.u.uAbsB, ABS_WARM);
+    gl.uniform3fv(pc.u.uAbsA, ABS_A);
+    gl.uniform3fv(pc.u.uAbsB, ABS_B);
+    gl.uniform3fv(pc.u.uGlow, GLOW);
+    gl.uniform1f(pc.u.uDark, DARK);
     var sk = cam.s * k;
     gl.uniform2f(pc.u.uPan, -((cam.x * sk) % 8192), -((cam.y * sk) % 8192));
     gl.uniform1f(pc.u.uDpr, k);
@@ -682,18 +701,18 @@
   }
 
   var BASE = [
-    { name: "seine", src: function () { return decode(D.seine, 1, 0, 0); }, width: 1.7, ink: 0.42, color: WATER, vis: [-1, 0, 160e3, 420e3] },
+    { name: "seine", src: function () { return decode(D.seine, 1, 0, 0); }, width: 1.7, ink: 0.42, water: true, vis: [-1, 0, 160e3, 420e3] },
     { name: "city", src: function () { return decode(D.city, 1, 0, 0); }, width: 1, ink: 0.36, vis: [4500, 11000, 160e3, 420e3] },
     { name: "p3", src: function () { return decode(D.paris[3], 1, 0, 0); }, width: 0.75, ink: 0.3, vis: [-1, 0, 3600, 7500], edge: [2350, 2900], rev: true },
     { name: "p2", src: function () { return decode(D.paris[2], 1, 0, 0); }, width: 1.05, ink: 0.42, vis: [-1, 0, 9e3, 24e3], edge: [3100, 3800], rev: true },
     { name: "p1", src: function () { return decode(D.paris[1], 1, 0, 0); }, width: 1.25, ink: 0.48, vis: [-1, 0, 12e3, 32e3], edge: [3100, 3800], rev: true },
     { name: "p0", src: function () { return decode(D.paris[0], 1, 0, 0); }, width: 1.5, ink: 0.55, vis: [-1, 0, 14e3, 40e3], edge: [3100, 3800], rev: true },
     { name: "world", src: function () { return decode(D.world, 1000, 0, 0); }, width: 0.9, ink: 0.5, vis: [180e3, 600e3, -1, 0] },
-    { name: "bay", src: function () { return decode(D.bay, 10, HANEDA[0], HANEDA[1]); }, origin: HANEDA, width: 1.1, ink: 0.48, color: WATER, vis: [45e3, 110e3, 220e3, 600e3] },
-    { name: "tkw2", src: function () { return decode(D.tk[2], 2, 0, 0).map(function (l) { return offset(l, 230); }); }, origin: TC, width: 0.7, ink: 0.16, color: WATER, vis: [-1, 0, 40e3, 110e3], edge: [10500, 13500] },
-    { name: "tkw1", src: function () { return decode(D.tk[2], 2, 0, 0).map(function (l) { return offset(l, 110); }); }, origin: TC, width: 0.8, ink: 0.26, color: WATER, vis: [-1, 0, 40e3, 110e3], edge: [11000, 14000] },
-    { name: "tkc", src: function () { return decode(D.tk[2], 2, 0, 0); }, origin: TC, width: 1.25, ink: 0.55, color: WATER, vis: [-1, 0, 60e3, 160e3], edge: [11500, 14500] },
-    { name: "tkr", src: function () { return decode(D.tk[3], 2, 0, 0); }, origin: TC, width: 1.2, ink: 0.4, color: WATER, vis: [-1, 0, 60e3, 160e3], edge: [8500, 11300] },
+    { name: "bay", src: function () { return decode(D.bay, 10, HANEDA[0], HANEDA[1]); }, origin: HANEDA, width: 1.1, ink: 0.48, water: true, vis: [45e3, 110e3, 220e3, 600e3] },
+    { name: "tkw2", src: function () { return decode(D.tk[2], 2, 0, 0).map(function (l) { return offset(l, 230); }); }, origin: TC, width: 0.7, ink: 0.16, water: true, vis: [-1, 0, 40e3, 110e3], edge: [10500, 13500] },
+    { name: "tkw1", src: function () { return decode(D.tk[2], 2, 0, 0).map(function (l) { return offset(l, 110); }); }, origin: TC, width: 0.8, ink: 0.26, water: true, vis: [-1, 0, 40e3, 110e3], edge: [11000, 14000] },
+    { name: "tkc", src: function () { return decode(D.tk[2], 2, 0, 0); }, origin: TC, width: 1.25, ink: 0.55, water: true, vis: [-1, 0, 60e3, 160e3], edge: [11500, 14500] },
+    { name: "tkr", src: function () { return decode(D.tk[3], 2, 0, 0); }, origin: TC, width: 1.2, ink: 0.4, water: true, vis: [-1, 0, 60e3, 160e3], edge: [8500, 11300] },
     { name: "tk1", src: function () { return decode(D.tk[1], 2, 0, 0); }, origin: TC, width: 0.8, ink: 0.3, vis: [4500, 8500, 40e3, 110e3], edge: [8000, 11300] },
     { name: "tk0", src: function () { return decode(D.tk[0], 2, 0, 0); }, origin: TC, width: 1.15, ink: 0.42, vis: [4500, 8500, 60e3, 160e3], edge: [8500, 11300] },
     { name: "t3", src: function () { return decode(D.tokyo[3], 1, 0, 0); }, origin: SHIBUYA, width: 0.75, ink: 0.3, vis: [-1, 0, 3600, 7500], edge: [650, 1150] },
@@ -707,7 +726,6 @@
     var R = new Renderer(canvas);
     var src = {};
     BASE.forEach(function (b) {
-      b.col = mix3(PAPER, b.color || INK, b.ink);
       src[b.name] = b.src();
       R.addLayer(b.name, src[b.name], b.origin);
     });
@@ -751,8 +769,20 @@
       W: 1, H: 1, k: 1, fx: 0, fy: 0, wide: true,
       seed: 4242
     };
-    var trailCol = mix3(PAPER, INK, 0.75);
-    var routeCol = mix3(PAPER, DEEP, 0.9);
+    var trailCol, routeCol;
+    function paint() {
+      BASE.forEach(function (b) { b.col = mix3(PAPER, b.water ? WATER : INK, b.ink * LINES); });
+      trailCol = mix3(PAPER, INK, 0.75 * LINES);
+      routeCol = mix3(PAPER, INK, 0.9);
+    }
+    paint();
+    function onScheme() {
+      setTheme(darkQuery.matches);
+      paint();
+      S.dirty = true;
+    }
+    if (darkQuery.addEventListener) darkQuery.addEventListener("change", onScheme);
+    else if (darkQuery.addListener) darkQuery.addListener(onScheme);
     var current = null;
 
     function layout() {
@@ -826,7 +856,7 @@
       if (t >= TL.hotel[0]) marks.push({ x: P.hotel[0], y: P.hotel[1], r: 110, min: 5, grow: ease(span(t, TL.hotel)), dens: 0.62, col: [1, 0], seed: 0.91 });
 
       function marker(p, a) {
-        if (a > 0.004) points.push({ p: p, size: 13, color: DEEP, border: 0.62, hollow: true, alpha: a * 0.9 });
+        if (a > 0.004) points.push({ p: p, size: 13, color: INK, border: 0.62, hollow: true, alpha: a * 0.9 });
       }
       var near = 1 - smooth(8e3, 30e3, w);
       marker(P.shop, window01(t, TL.ring[0] - 0.02, 2.75, 0.04) * near);
@@ -844,27 +874,27 @@
         var cc = live ? S.clock : 0, cA = crowdK * youA * (0.9 - 0.38 * found);
         var list = t < 4.3 ? crowdParis : t > 4.45 ? crowdTokyo : [];
         for (var ci = 0; ci < list.length; ci++) {
-          points.push({ p: walker(list[ci], cc), size: cSize, color: CROWD, ring: WHITE, border: 0.7, alpha: cA * list[ci].a });
+          points.push({ p: walker(list[ci], cc), size: cSize, color: CROWD, ring: HALO, border: 0.7, alpha: cA * list[ci].a });
         }
       }
       if (live && found > 0 && age < 3.4) {
         var fp = sat((age - 2.0) / 1.3);
-        if (fp > 0 && fp < 1) points.push({ p: you, size: 16 + 120 * ease(fp), color: DEEP, border: 0.92, hollow: true, alpha: 0.55 * Math.pow(1 - fp, 1.4) * youVis });
+        if (fp > 0 && fp < 1) points.push({ p: you, size: 16 + 120 * ease(fp), color: INK, border: 0.92, hollow: true, alpha: 0.55 * Math.pow(1 - fp, 1.4) * youVis });
       }
       if (live && youVis > 0.01 && age > 3.4) {
         var ph = ((S.clock + 1.2) % 3.6) / 3.6;
-        points.push({ p: you, size: 15 + 62 * ease(ph), color: DEEP, border: 0.9, hollow: true, alpha: 0.38 * Math.pow(1 - ph, 1.6) * youVis });
+        points.push({ p: you, size: 15 + 62 * ease(ph), color: INK, border: 0.9, hollow: true, alpha: 0.38 * Math.pow(1 - ph, 1.6) * youVis });
       }
       [TL.ask, TL.dwell[1]].forEach(function (at) {
         var pk = t >= at ? span(t, [at, at + 0.09]) : 0;
-        if (pk > 0 && pk < 1) points.push({ p: you, size: 16 + 110 * ease(pk), color: DEEP, border: 0.92, hollow: true, alpha: 0.6 * Math.pow(1 - pk, 1.3) * youVis });
+        if (pk > 0 && pk < 1) points.push({ p: you, size: 16 + 110 * ease(pk), color: INK, border: 0.92, hollow: true, alpha: 0.6 * Math.pow(1 - pk, 1.3) * youVis });
       });
       var fk = t >= TL.fire ? span(t, [TL.fire, TL.fire + 0.08]) : 0;
-      if (fk > 0 && fk < 1) points.push({ p: P.shop, size: 2 * RING * cam.s * (1 + 0.35 * fk), color: DEEP, border: 0.96, hollow: true, alpha: 0.5 * (1 - fk) });
+      if (fk > 0 && fk < 1) points.push({ p: P.shop, size: 2 * RING * cam.s * (1 + 0.35 * fk), color: INK, border: 0.96, hollow: true, alpha: 0.5 * (1 - fk) });
       var lk = t >= TL.land[0] ? span(t, [TL.land[0], TL.land[0] + 0.07]) : 0;
-      if (lk > 0 && lk < 1) points.push({ p: P.haneda, size: 20 + 170 * lk, color: WARM, border: 0.93, hollow: true, alpha: 0.6 * (1 - lk) });
+      if (lk > 0 && lk < 1) points.push({ p: P.haneda, size: 20 + 170 * lk, color: INK, border: 0.93, hollow: true, alpha: 0.6 * (1 - lk) });
       points.push({ p: you, size: 21, color: INK, alpha: 0.14 * youVis * found });
-      points.push({ p: you, size: cSize + (16 - cSize) * found, color: mix3(CROWD, DEEP, found), ring: WHITE, border: 0.7 - 0.12 * found, alpha: youVis * (0.6 + 0.4 * found) });
+      points.push({ p: you, size: cSize + (16 - cSize) * found, color: mix3(CROWD, INK, found), ring: HALO, border: 0.7 - 0.12 * found, alpha: youVis * (0.6 + 0.4 * found) });
 
       return { cam: cam, lines: lines, marks: marks, points: points, you: you, found: found };
     }

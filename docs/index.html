@@ -39,7 +39,6 @@
   --st-2: #d2cdc0;
   --st-3: #bcb6a6;
   --coast: #aca698;
-  --dot: #bac1d3;
   --watch: #6c7894;
   --watch-fill: rgba(108, 120, 148, 0.13);
   --margin: clamp(20px, 3.2vw, 48px);
@@ -112,10 +111,13 @@ p code, li code, dd code, summary code { background: var(--surface-2); padding: 
 }
 .btn:hover { opacity: 0.88; text-decoration: none; }
 .btn:active { transform: scale(0.98); }
-.btn svg { width: 17px; height: 17px; }
+.btn svg { width: 17px; height: 17px; fill: currentColor; }
+.btn .wide { width: 22px; height: 22px; }
 .btn.quiet { background: var(--panel); color: var(--ink); border-color: var(--line-strong); }
 .btn.quiet:hover { opacity: 1; background: var(--surface); }
-.link { font-size: 15px; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+.link { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+.ic { width: 17px; height: 17px; flex: none; fill: currentColor; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .link:hover { text-decoration-color: var(--ink); }
 
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: min(100svh, 860px); }
@@ -128,7 +130,8 @@ h1 { font-size: var(--t-display); line-height: 1.04; letter-spacing: -0.035em; }
 .hero-actions .link { margin-left: 8px; }
 .hero-stage { display: flex; flex-direction: column; padding: 28px var(--margin) 56px; background: var(--surface); }
 .topnav { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px 24px; font-size: 15px; }
-.topnav a { text-decoration: none; font-weight: 500; }
+.topnav a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; font-weight: 500; }
+.topnav .ic { width: 16px; height: 16px; }
 .topnav a:hover { text-decoration: underline; }
 .hero-figure { flex: 1; display: flex; justify-content: center; align-items: center; padding-top: 32px; }
 .hero-figure > * { width: min(100%, 520px); }
@@ -171,22 +174,21 @@ h1 { font-size: var(--t-display); line-height: 1.04; letter-spacing: -0.035em; }
 @keyframes beacon { 0% { transform: scale(1); opacity: 0.5; } 100% { transform: scale(3.2); opacity: 0; } }
 
 .head { position: absolute; left: 50%; top: 14px; z-index: 2; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 500; color: var(--ink); pointer-events: none; }
-.head i { position: relative; display: block; width: 34px; height: 34px; color: var(--dot); }
-.head i svg { display: block; width: 100%; height: 100%; fill: currentColor; }
-.head i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--dot); opacity: 0; }
+.head i { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--line-strong), 0 6px 14px -8px rgba(0, 0, 0, 0.3); }
+.head i svg { display: block; width: 18px; height: 18px; fill: currentColor; }
+.head i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--ink); opacity: 0; }
 .head.speak i::after { animation: speak 1s var(--ease-out); }
-@keyframes speak { 0% { transform: scale(0.8); opacity: 0.9; } 100% { transform: scale(2.1); opacity: 0; } }
+@keyframes speak { 0% { transform: scale(0.9); opacity: 0.55; } 100% { transform: scale(2.1); opacity: 0; } }
 
 .talk { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 12px; }
 .say { width: fit-content; max-width: min(100%, 30em); padding: 9px 13px 10px; border-radius: 14px; font-size: 14.5px; line-height: 1.45; }
 .say.dot, .say.mail { background: var(--panel); border: 1px solid var(--line); color: var(--ink); }
 .say.dot b { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
-.say.dot b::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle, transparent 0 37%, var(--dot) 41%); }
+.say.dot b .ai { width: 12px; height: 12px; flex: none; fill: currentColor; color: var(--ink); }
 .say.you { align-self: flex-end; background: var(--ink); color: var(--bg); }
 .mh { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
 .mh svg { width: 14px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
 .ms { display: block; font-weight: 600; }
-.ml { display: block; margin-top: 2px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; color: var(--muted); }
 .replay { display: none; }
 
 .demo-live .demo:not(.still) .talk { position: absolute; inset: 0; z-index: 3; display: block; padding: 0; pointer-events: none; overflow: hidden; border-radius: 10px; }
@@ -217,8 +219,14 @@ h2 { font-size: var(--t-h2); line-height: 1.12; }
 .ex-grid { margin-top: 32px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .ex { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
 .ex h3 { font-size: var(--t-h3); line-height: 1.25; }
-.ex-copy p { margin-top: 6px; font-size: 15px; color: var(--muted); max-width: 46ch; }
 .demo-live .ex .demo:not(.still) { margin-top: auto; }
+.for-ex { margin-top: 16px; font-size: 19px; font-weight: 500; letter-spacing: -0.01em; color: var(--muted); }
+.pop-ready .w { display: inline-block; opacity: 0; }
+.pop-ready.popped .w { animation: word-pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i) * 65ms) both; }
+.pop-ready + .for-ex { opacity: 0; }
+.pop-ready.popped + .for-ex { animation: rise-in 520ms var(--ease-out) calc(var(--pop-n) * 65ms + 280ms) both; }
+@keyframes word-pop { from { opacity: 0; transform: translateY(0.5em) scale(0.6) rotate(-4deg); } to { opacity: 1; transform: none; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .closer { margin-top: 40px; font-size: var(--t-h2); font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; text-wrap: balance; }
 
 .ways { margin-top: 28px; list-style: none; padding: 0; counter-reset: way; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -236,10 +244,10 @@ h2 { font-size: var(--t-h2); line-height: 1.12; }
 .box summary { cursor: pointer; font-size: 14.5px; font-weight: 500; color: var(--ink); }
 .box summary:hover { text-decoration: underline; }
 .box[open] summary { margin-bottom: 16px; }
-.flow { list-style: none; padding: 0 0 6px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); counter-reset: flow; }
-.flow li { counter-increment: flow; }
+.flow { list-style: none; padding: 0 0 6px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
 .flow h3 { display: flex; align-items: center; gap: 10px; font-size: 16px; line-height: 1.3; }
-.flow h3::before { content: counter(flow); display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 12.5px; letter-spacing: 0; }
+.node { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line-strong); color: var(--ink); }
+.node svg { width: 17px; height: 17px; fill: currentColor; }
 .flow p { margin-top: 6px; font-size: 14.5px; color: var(--muted); }
 .chip { display: inline-block; margin-top: 10px; padding: 5px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .dev dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px var(--gap); padding-bottom: 4px; }
@@ -261,6 +269,8 @@ h2 { font-size: var(--t-h2); line-height: 1.12; }
 .step details li + li { margin-top: 6px; }
 .step details p + p { margin-top: 8px; }
 .then { margin-top: 28px; font-size: 19px; font-weight: 500; letter-spacing: -0.01em; }
+.step-note { font-size: var(--t-small); color: var(--muted); }
+.step-acts:has(> [hidden]:only-child) { display: none; }
 
 .mini { margin-top: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13px; }
 .mini-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
@@ -276,7 +286,8 @@ h2 { font-size: var(--t-h2); line-height: 1.12; }
 .mini-qr b.o { background: transparent; }
 .mini-caption { color: var(--muted); line-height: 1.4; }
 .mini-copy-demo { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 6px 6px 6px 10px; }
-.mini-copy-demo code { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-copy-demo code { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-copy-demo .ic { width: 14px; height: 14px; color: var(--ink); }
 .mini-copy-demo span { background: var(--accent); color: var(--accent-fg); border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 500; flex: none; }
 
 .faq-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--gap); align-items: start; }
@@ -294,6 +305,46 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
 .foot nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 .foot a { color: var(--ink); text-decoration: none; }
 .foot a:hover { text-decoration: underline; }
+
+.pick { display: inline-block; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; letter-spacing: inherit; line-height: inherit; text-align: inherit; white-space: nowrap; cursor: pointer; }
+.pick .ai { width: 0.78em; height: 0.78em; margin-right: 0.16em; vertical-align: -0.1em; fill: currentColor; }
+.pick-name { text-decoration: underline dashed color-mix(in srgb, currentColor 34%, transparent); text-decoration-thickness: max(2px, 0.045em); text-underline-offset: 0.13em; transition: text-decoration-color 140ms ease; }
+.pick .chev { width: 0.36em; height: 0.36em; margin-left: 0.12em; vertical-align: 0.1em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; transition: transform 220ms var(--ease-out), opacity 140ms ease; }
+.pick:hover .pick-name, .pick[aria-expanded="true"] .pick-name { text-decoration-color: currentColor; }
+.pick:hover .chev, .pick[aria-expanded="true"] .chev { opacity: 1; }
+.pick[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.agent-menu { position: absolute; z-index: 40; width: 264px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 0 22px 48px -20px rgba(0, 0, 0, 0.4), 0 2px 6px -2px rgba(0, 0, 0, 0.08); animation: menu-in 180ms var(--ease-out); transform-origin: 24px 0; }
+.agent-menu.up { transform-origin: 24px 100%; }
+.agent-menu[hidden] { display: none; }
+.agent-menu-h { padding: 8px 10px 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.agent-opt { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 16px; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 500 15px/1.2 var(--sans); letter-spacing: -0.01em; text-align: left; cursor: pointer; }
+.agent-opt:hover { background: var(--surface); }
+.agent-opt:focus-visible { background: var(--surface); outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 8px; }
+.opt-ic { width: 20px; height: 20px; fill: currentColor; }
+.opt-by { font-size: 13px; font-weight: 400; color: var(--muted); }
+.opt-check { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.agent-opt[aria-checked="true"] .opt-check { opacity: 1; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } }
+
+.cue {
+  position: fixed; z-index: 20; left: 50%; bottom: max(24px, env(safe-area-inset-bottom));
+  display: grid; place-items: center; width: 46px; height: 46px; margin-left: -23px; padding: 0;
+  border: 1px solid var(--line-strong); border-radius: 50%;
+  background: var(--panel); color: var(--ink);
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.35);
+  cursor: pointer; opacity: 0; transform: translateY(10px); pointer-events: none;
+  transition: opacity 400ms ease, transform 500ms var(--ease-out), background 140ms ease;
+}
+.cue[hidden] { display: none; }
+.cue.on, .cue:focus-visible { opacity: 1; transform: none; pointer-events: auto; }
+.cue:focus-visible { border-radius: 50%; }
+.cue:hover { background: var(--surface); }
+.cue svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; animation: nudge 2.2s var(--ease-out) infinite; }
+@keyframes nudge { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
+@media (min-width: 861px) {
+  .hero-text { position: relative; padding-bottom: 104px; }
+  .cue { position: absolute; left: var(--margin); bottom: 34px; margin-left: 0; }
+}
 
 @media (max-width: 1120px) {
   .steps { grid-template-columns: minmax(0, 1fr); }
@@ -326,10 +377,12 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; transition-delay: 0s !important; }
+  .pop-ready .w, .pop-ready + .for-ex { opacity: 1; animation: none !important; }
 }
 </style>
 </head>
 <body>
+<svg class="sprite" aria-hidden="true" focusable="false"><symbol id="ai-openai" viewBox="0 0 24 24"><path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></symbol><symbol id="ai-grok" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815"/></symbol><symbol id="ai-claude" viewBox="0 0 24 24"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></symbol><symbol id="ai-meta" viewBox="0 0 24 24"><path d="M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z"/></symbol><symbol id="ai-mcp" viewBox="0 0 24 24"><path d="M13.85 0a4.16 4.16 0 0 0-2.95 1.217L1.456 10.66a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l9.442-9.442a2.49 2.49 0 0 1 3.541 0 2.49 2.49 0 0 1 0 3.541L8.59 12.97l-.1.1a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l.1-.098 7.03-7.034a2.49 2.49 0 0 1 3.542 0l.049.05a2.49 2.49 0 0 1 0 3.54l-8.54 8.54a1.96 1.96 0 0 0 0 2.755l1.753 1.753a.835.835 0 0 0 1.18 0 .835.835 0 0 0 0-1.18l-1.753-1.753a.266.266 0 0 1 0-.394l8.54-8.54a4.185 4.185 0 0 0 0-5.9l-.05-.05a4.16 4.16 0 0 0-2.95-1.218c-.2 0-.401.02-.6.048a4.17 4.17 0 0 0-1.17-3.552A4.16 4.16 0 0 0 13.85 0m0 3.333a.84.84 0 0 0-.59.245L6.275 10.56a4.186 4.186 0 0 0 0 5.902 4.186 4.186 0 0 0 5.902 0L19.16 9.48a.835.835 0 0 0 0-1.18.835.835 0 0 0-1.18 0l-6.985 6.984a2.49 2.49 0 0 1-3.54 0 2.49 2.49 0 0 1 0-3.54l6.983-6.985a.835.835 0 0 0 0-1.18.84.84 0 0 0-.59-.245"/></symbol><symbol id="i-cloudflare" viewBox="0 0 24 24"><path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727"/></symbol><symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol><symbol id="i-traccar" viewBox="6.4 6.4 51.2 51.2"><circle transform="rotate(-30)" cx="9.7033" cy="43.713" r="2.0096"/><path d="m36.425 25.095-2.5095 3.1892c0.58567 0.46084 1.1701 1.0219 1.5655 1.7067 0.39538 0.68482 0.58903 1.4714 0.69529 2.2091l4.0167-0.57872c-0.17122-1.2543-0.55927-2.4759-1.2313-3.6399-0.67207-1.1641-1.536-2.1109-2.5366-2.8863z"/><path d="m41.272 18.67-2.5095 3.1892c1.4186 1.0907 2.729 2.466 3.6793 4.1119 0.95031 1.646 1.4861 3.4684 1.7214 5.2423l4.0167-0.57872c-0.29984-2.2912-1.0301-4.5474-2.2575-6.6732-1.2273-2.1258-2.8161-3.8863-4.6504-5.2916z"/><path transform="rotate(-30)" d="m3.6746 51.751a8.0382 8.0382 0 0 1-6.9613-4.0191 8.0382 8.0382 0 0 1 0-8.0382 8.0382 8.0382 0 0 1 6.9613-4.0191v8.0382z"/><path fill-rule="evenodd" d="m19.202 9.8335c-12.242 7.0681-16.437 22.722-9.3687 34.964 7.0681 12.242 22.722 16.437 34.964 9.3687s16.437-22.722 9.3687-34.964-22.722-16.437-34.964-9.3687zm1.5056 2.6078c10.802-6.2365 24.614-2.5355 30.851 8.2665 6.2365 10.802 2.5355 24.614-8.2665 30.851-10.802 6.2365-24.614 2.5355-30.851-8.2665-6.2365-10.802-2.5355-24.614 8.2665-30.851z"/></symbol></svg>
 
 <header class="hero" id="top">
   <div class="hero-text">
@@ -338,13 +391,15 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
       Whereabouts
     </a>
     <div class="hero-copy">
-      <h1>Let your dot know where you are</h1>
+      <h1>Let <button class="pick" type="button" data-agent-pick aria-describedby="pick-hint"><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span class="pick-name" data-agent-text="name">your dot</span><svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button> know where you are</h1>
+      <span id="pick-hint" hidden>Choose your AI agent</span>
       <p class="lede">Free, open-source, and self-hosted.</p>
       <div class="hero-actions">
         <a class="btn" href="#setup">Set it up</a>
-        <a class="link" href="https://github.com/Jakobbarnwell/whereabouts">GitHub</a>
+        <a class="link" href="https://github.com/Jakobbarnwell/whereabouts"><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
       </div>
     </div>
+    <button class="cue" type="button" aria-label="Keep scrolling" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v12M4.5 10.5 10 16l5.5-5.5"/></svg></button>
   </div>
 
   <div class="hero-stage">
@@ -353,21 +408,21 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
       <a href="#how">How it works</a>
       <a href="#setup">Setup</a>
       <a href="#questions">Questions</a>
-      <a href="https://github.com/Jakobbarnwell/whereabouts">GitHub</a>
+      <a href="https://github.com/Jakobbarnwell/whereabouts"><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
     </nav>
     <div class="hero-figure">
       <div class="ui-card">
         <div class="ui-head">
-          <div class="ui-title">What your dot sees</div>
+          <div class="ui-title">What <span data-agent-text="name">your dot</span> sees</div>
           <div class="ui-kicker">Example</div>
         </div>
         <figure class="demo" data-scene="hero">
           <div class="stage">
             <svg class="map" viewBox="140 120 680 460" aria-hidden="true"><use class="l-minor" href="assets/maps.svg#minor"/><use class="l-mid" href="assets/maps.svg#mid"/><use class="l-major" href="assets/maps.svg#major"/></svg>
-            <div class="head" aria-hidden="true"><i><svg viewBox="0 0 80 80"><path fill-rule="evenodd" d="M40 0a40 40 0 1 1 0 80a40 40 0 1 1 0-80zm0 24.16a15.84 15.84 0 1 0 0 31.68a15.84 15.84 0 1 0 0-31.68z"/></svg></i>your dot</div>
+            <div class="head" aria-hidden="true"><i><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg></i><span data-agent-text="name">your dot</span></div>
           </div>
           <div class="talk">
-            <p class="say dot" data-k="hi"><b>Your dot</b>Hey, looks like you're on Rue du Général Blaise.</p>
+            <p class="say dot" data-k="hi"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Hey, looks like you're on Rue du Général Blaise.</p>
           </div>
         </figure>
         <p class="seen-facts"><span>Rue du Général Blaise</span><span>Paris, France</span><span>Local time 08:40</span></p>
@@ -381,23 +436,23 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
 <section id="examples" aria-labelledby="examples-title">
   <div class="wrap">
     <div class="sec-head">
-      <h2 id="examples-title">Letting your dot know where you are can make it much more useful.</h2>
+      <h2 id="examples-title" data-pop="Letting {name} know where you are can make it much more useful.">Letting <span data-agent-text="name">your dot</span> know where you are can make it much more useful.</h2>
+      <p class="for-ex">For example</p>
     </div>
     <div class="ex-grid">
       <article class="ex">
         <div class="ex-copy">
           <h3>Remember the parcel</h3>
-          <p>When a tracking email arrives, your dot sets an area around the pickup shop and speaks up when you walk in. Then the reminder removes itself.</p>
         </div>
         <figure class="demo" data-scene="parcel">
           <div class="stage">
             <svg class="map" viewBox="-360 -340 900 720" aria-hidden="true"><use class="l-minor" href="assets/maps.svg#minor"/><use class="l-mid" href="assets/maps.svg#mid"/><use class="l-major" href="assets/maps.svg#major"/></svg>
-            <div class="head" aria-hidden="true"><i><svg viewBox="0 0 80 80"><path fill-rule="evenodd" d="M40 0a40 40 0 1 1 0 80a40 40 0 1 1 0-80zm0 24.16a15.84 15.84 0 1 0 0 31.68a15.84 15.84 0 1 0 0-31.68z"/></svg></i>your dot</div>
+            <div class="head" aria-hidden="true"><i><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg></i><span data-agent-text="name">your dot</span></div>
           </div>
           <div class="talk">
-            <p class="say mail" data-k="mail"><span class="mh"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1.5 1.5h13v9h-13zM1.5 2l6.5 5 6.5-5"/></svg>New email</span><span class="ms">Your parcel is ready for pickup</span><span class="ml">Track your parcel</span></p>
-            <p class="say dot" data-k="set"><b>Your dot</b>Your parcel's ready! It's at a shop near home, I'll ping you when you're close.</p>
-            <p class="say dot" data-k="fire"><b>Your dot</b>Btw, you're right by the parcel shop. It's open till 7 if you want to grab it.</p>
+            <p class="say mail" data-k="mail"><span class="mh"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1.5 1.5h13v9h-13zM1.5 2l6.5 5 6.5-5"/></svg>New email</span><span class="ms">Your parcel is ready for pickup</span></p>
+            <p class="say dot" data-k="set"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Your parcel's ready! It's at a shop near home, I'll ping you when you're close.</p>
+            <p class="say dot" data-k="fire"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Btw, you're right by the parcel shop. It's open till 7 if you want to grab it.</p>
           </div>
           <button class="replay" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2v3.2h3.2"/></svg>Replay</button>
         </figure>
@@ -406,16 +461,15 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
       <article class="ex">
         <div class="ex-copy">
           <h3>Find something nearby</h3>
-          <p>Ask something where your location matters. Your dot checks where you are before it answers.</p>
         </div>
         <figure class="demo" data-scene="nearby">
           <div class="stage">
             <svg class="map" viewBox="-200 -330 760 540" aria-hidden="true"><use class="l-minor" href="assets/maps.svg#minor"/><use class="l-mid" href="assets/maps.svg#mid"/><use class="l-major" href="assets/maps.svg#major"/></svg>
-            <div class="head" aria-hidden="true"><i><svg viewBox="0 0 80 80"><path fill-rule="evenodd" d="M40 0a40 40 0 1 1 0 80a40 40 0 1 1 0-80zm0 24.16a15.84 15.84 0 1 0 0 31.68a15.84 15.84 0 1 0 0-31.68z"/></svg></i>your dot</div>
+            <div class="head" aria-hidden="true"><i><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg></i><span data-agent-text="name">your dot</span></div>
           </div>
           <div class="talk">
             <p class="say you" data-k="ask">Any good coffee around here?</p>
-            <p class="say dot" data-k="reply"><b>Your dot</b>Try Café Charbon, it's 6 min up Rue Oberkampf.</p>
+            <p class="say dot" data-k="reply"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Try Café Charbon, it's 6 min up Rue Oberkampf.</p>
           </div>
           <button class="replay" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2v3.2h3.2"/></svg>Replay</button>
         </figure>
@@ -424,15 +478,14 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
       <article class="ex">
         <div class="ex-copy">
           <h3>Arrive at work</h3>
-          <p>After staying in a location for more than 10 minutes, your dot gets an updated location.</p>
         </div>
         <figure class="demo" data-scene="work">
           <div class="stage">
             <svg class="map" viewBox="-760 -560 1340 820" aria-hidden="true"><use class="l-minor" href="assets/maps.svg#minor"/><use class="l-mid" href="assets/maps.svg#mid"/><use class="l-major" href="assets/maps.svg#major"/></svg>
-            <div class="head" aria-hidden="true"><i><svg viewBox="0 0 80 80"><path fill-rule="evenodd" d="M40 0a40 40 0 1 1 0 80a40 40 0 1 1 0-80zm0 24.16a15.84 15.84 0 1 0 0 31.68a15.84 15.84 0 1 0 0-31.68z"/></svg></i>your dot</div>
+            <div class="head" aria-hidden="true"><i><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg></i><span data-agent-text="name">your dot</span></div>
           </div>
           <div class="talk">
-            <p class="say dot" data-k="reply"><b>Your dot</b>Your dentist is at 2, about 25 min from the office. I'll nudge you at 1:30.</p>
+            <p class="say dot" data-k="reply"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Your dentist is at 2, about 25 min from the office. I'll nudge you at 1:30.</p>
           </div>
           <button class="replay" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2v3.2h3.2"/></svg>Replay</button>
         </figure>
@@ -441,21 +494,20 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
       <article class="ex">
         <div class="ex-copy">
           <h3>Land somewhere new</h3>
-          <p>Arrive in another country and your dot knows straight away.</p>
         </div>
         <figure class="demo" data-scene="travel">
           <div class="stage">
             <svg class="map" viewBox="-1600 -6200 13000 9750" aria-hidden="true"><use class="l-world" href="assets/maps.svg#world"/></svg>
-            <div class="head" aria-hidden="true"><i><svg viewBox="0 0 80 80"><path fill-rule="evenodd" d="M40 0a40 40 0 1 1 0 80a40 40 0 1 1 0-80zm0 24.16a15.84 15.84 0 1 0 0 31.68a15.84 15.84 0 1 0 0-31.68z"/></svg></i>your dot</div>
+            <div class="head" aria-hidden="true"><i><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg></i><span data-agent-text="name">your dot</span></div>
           </div>
           <div class="talk">
-            <p class="say dot" data-k="reply"><b>Your dot</b>Welcome to Tokyo! Your hotel in Shibuya is about 40 min by train.</p>
+            <p class="say dot" data-k="reply"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Welcome to Tokyo! Your hotel in Shibuya is about 40 min by train.</p>
           </div>
           <button class="replay" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2v3.2h3.2"/></svg>Replay</button>
         </figure>
       </article>
     </div>
-    <p class="closer">Your dot knows where you are, and where you go.</p>
+    <p class="closer"><span data-agent-text="Name">Your dot</span> knows where you are, and where you go.</p>
   </div>
 </section>
 
@@ -463,27 +515,27 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
   <div class="wrap">
     <div class="sec-head">
       <h2 id="how-title">How it works</h2>
-      <p class="sec-intro">Your dot gets your location in three ways.</p>
+      <p class="sec-intro"><span data-agent-text="Name">Your dot</span> gets your location in three ways.</p>
     </div>
     <ol class="ways">
       <li class="way">
         <h3>You settle somewhere for more than 10 minutes</h3>
         <div class="talk">
-          <p class="say dot"><b>Your dot</b>Btw, last metro tonight from Abbesses is at 00:41.</p>
+          <p class="say dot"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Btw, last metro tonight from Abbesses is at 00:41.</p>
         </div>
       </li>
       <li class="way">
         <h3>You ask something where your location matters</h3>
         <div class="talk">
           <p class="say you">Do I need an umbrella today?</p>
-          <p class="say dot"><b>Your dot</b>Nope, it stays dry in Paris until tomorrow morning.</p>
+          <p class="say dot"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Nope, it stays dry in Paris until tomorrow morning.</p>
         </div>
       </li>
       <li class="way">
-        <h3>You enter or leave an area your dot is watching</h3>
+        <h3>You enter or leave an area <span data-agent-text="name">your dot</span> is watching</h3>
         <div class="talk">
           <p class="say you">Remind me to grab milk on the way home.</p>
-          <p class="say dot"><b>Your dot</b>Will do. I'll ping you when you leave work.</p>
+          <p class="say dot"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Will do. I'll ping you when you leave work.</p>
         </div>
       </li>
     </ol>
@@ -499,26 +551,26 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
       </li>
       <li>
         <h3>Open source</h3>
-        <p>Whereabouts is just an open-source MCP server, a small connector between your phone and your dot. Every line is on GitHub.</p>
+        <p>Whereabouts is just an open-source MCP server, a small connector between your phone and <span data-agent-text="name">your dot</span>. Every line is on GitHub.</p>
       </li>
     </ul>
 
     <details class="box">
-      <summary>Learn more: from your phone to your dot</summary>
+      <summary>Learn more: from your phone to <span data-agent-text="name">your dot</span></summary>
       <ol class="flow">
         <li>
-          <h3>Your phone</h3>
+          <h3><span class="node" aria-hidden="true"><svg><use href="#i-traccar"/></svg></span>Your phone</h3>
           <p>The free Traccar Client app sends your location as you move.</p>
           <span class="chip">48.8645° N, 2.3720° E</span>
         </li>
         <li>
-          <h3>Your Cloudflare account</h3>
+          <h3><span class="node" aria-hidden="true"><svg><use href="#i-cloudflare"/></svg></span>Your Cloudflare account</h3>
           <p>Your own free account stores it, turns it into a street, city and country, and deletes it after 30 days. It never passes through us.</p>
           <span class="chip">Rue Oberkampf, Paris, France · 14:02</span>
         </li>
         <li>
-          <h3>Your dot</h3>
-          <p>Your dot hears when you've settled somewhere new or landed in another country, and steps in when it can help.</p>
+          <h3><span class="node" aria-hidden="true"><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg></span><span data-agent-text="Name">Your dot</span></h3>
+          <p><span data-agent-text="Name">Your dot</span> hears when you've settled somewhere new or landed in another country, and steps in when it can help.</p>
           <span class="chip">Settled on Rue Oberkampf for 10 minutes</span>
         </li>
       </ol>
@@ -527,7 +579,7 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
     <details class="box dev">
       <summary>For developers: technical and security details</summary>
       <dl>
-        <div><dt>What your dot can do</dt><dd>1 read-only MCP tool (<code>user_location</code>) and 0 write tools. Raw coordinates are left out unless your dot passes <code>include_coordinates: true</code> in Normal mode.</dd></div>
+        <div><dt>What <span data-agent-text="name">your dot</span> can do</dt><dd>1 read-only MCP tool (<code>user_location</code>) and 0 write tools. Raw coordinates are left out unless <span data-agent-text="name">your dot</span> passes <code>include_coordinates: true</code> in Normal mode.</dd></div>
         <div><dt>Events</dt><dd>2 MCP Events: <code>location.visit</code> (10-minute settle, immediate country change, departure over 200 m) and <code>location.geofence</code> (address, enter or leave, radius at least 150 m, deleted on unsubscribe).</dd></div>
         <div><dt>Where it runs</dt><dd>Cloudflare Worker, D1 database and a 5-minute Cron Trigger on the free plan. Location points are deleted after 30 days.</dd></div>
         <div><dt>Place names</dt><dd>OpenStreetMap Nominatim, cached in D1 by roughly 11 m grid cell and by normalized address.</dd></div>
@@ -542,7 +594,7 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
   <div class="wrap">
     <div class="sec-head">
       <h2 id="setup-title">Set it up in three steps</h2>
-      <p class="sec-intro">You need a free Cloudflare account, your phone, and ChatGPT.</p>
+      <p class="sec-intro">You need a free Cloudflare account, your phone, and <span data-agent-text="need">ChatGPT</span>.</p>
     </div>
 
     <ol class="steps">
@@ -552,7 +604,7 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
           <p>One click makes your own copy of Whereabouts on a free Cloudflare account. No credit card needed.</p>
           <div class="step-acts">
             <a class="btn" href="https://deploy.workers.cloudflare.com/?url=https://github.com/Jakobbarnwell/whereabouts">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19z"/></svg>
+              <svg class="wide" aria-hidden="true"><use href="#i-cloudflare"/></svg>
               Deploy to Cloudflare
             </a>
           </div>
@@ -575,8 +627,8 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
         <div class="step-body">
           <p>Open your new Whereabouts page, choose a passphrase, then scan its QR code with the free Traccar Client app.</p>
           <div class="step-acts">
-            <a class="btn quiet" href="https://apps.apple.com/app/traccar-client/id843156974">App Store</a>
-            <a class="btn quiet" href="https://play.google.com/store/apps/details?id=org.traccar.client">Google Play</a>
+            <a class="btn quiet" href="https://apps.apple.com/app/traccar-client/id843156974"><svg aria-hidden="true"><use href="#i-traccar"/></svg>App Store</a>
+            <a class="btn quiet" href="https://play.google.com/store/apps/details?id=org.traccar.client"><svg aria-hidden="true"><use href="#i-traccar"/></svg>Google Play</a>
           </div>
           <details>
             <summary>Only have one phone, or using another app?</summary>
@@ -600,15 +652,16 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
       </li>
 
       <li class="step">
-        <div class="step-head"><h3>Add it to your dot</h3></div>
+        <div class="step-head"><h3>Add it to <span data-agent-text="name">your dot</span></h3></div>
         <div class="step-body">
-          <p>In ChatGPT, open plugins, tap <strong>+</strong> and choose <strong>Add custom MCP server</strong>. Paste your page's address with <code>/mcp</code> on the end, then approve with your passphrase.</p>
+          <p data-agent-html="step">In ChatGPT, open plugins, tap <strong>+</strong> and choose <strong>Add custom MCP server</strong>. Paste your page's address with <code>/mcp</code> on the end, pick <strong>OAuth</strong>, approve with your passphrase, and turn it on for <span data-agent-text="name">your dot</span>.</p>
+          <p class="step-note" data-agent-html="note" hidden></p>
           <div class="step-acts">
-            <a class="btn quiet" href="https://chatgpt.com/plugins">Open ChatGPT plugins</a>
+            <a class="btn quiet" data-agent-link href="https://chatgpt.com/plugins">Open ChatGPT plugins</a>
           </div>
           <details>
             <summary>No sign-in option? Use the secret link instead</summary>
-            <p>Open <em>Alternative: Secret URL</em> on your Whereabouts page, copy that link, paste it into ChatGPT, and pick <strong>No authentication</strong>.</p>
+            <p data-agent-html="secret">Open <em>Alternative: Secret URL</em> on your Whereabouts page and copy that link. Paste it into ChatGPT and pick <strong>No authentication</strong>.</p>
             <p>Treat the secret link like a password. You can change it any time on your Whereabouts page to cut off access.</p>
           </details>
           <div class="mini" aria-hidden="true">
@@ -617,14 +670,14 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
               <span class="mini-tag">Example from your page</span>
             </div>
             <div class="mini-copy-demo">
-              <code>https://your-whereabouts.workers.dev/mcp</code>
+              <code><svg class="ic" aria-hidden="true"><use href="#ai-mcp"/></svg>https://your-whereabouts.workers.dev/mcp</code>
               <span>Copy URL</span>
             </div>
           </div>
         </div>
       </li>
     </ol>
-    <p class="then">That's it. Your dot now knows where you are.</p>
+    <p class="then">That's it. <span data-agent-text="Name">Your dot</span> now knows where you are.</p>
   </div>
 </section>
 
@@ -633,12 +686,16 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
     <h2 id="faq-title">Questions</h2>
     <div class="faq">
       <details name="faq">
-        <summary>What does your dot see?</summary>
-        <p>Your street, neighbourhood, city, country and local time, plus how long you've been there. Exact coordinates are left out unless your dot specifically asks for them, and only in Normal mode.</p>
+        <summary>Which AI agents does it work with?</summary>
+        <p>Any AI agent that can add a custom MCP server, including ChatGPT Dot, Grok Bot, Claude Duet and Meta Muse. Asking where you are (<code>user_location</code>) works in all of them. Speaking up on its own when you arrive somewhere or enter an area uses MCP Events, so that works wherever the agent supports them, like ChatGPT Dot.</p>
       </details>
       <details name="faq">
-        <summary>Will your dot message me every time I move?</summary>
-        <p>No. Your dot only hears about a place once you've stayed more than 10 minutes, or right away when you land in a new country. Most moves pass quietly.</p>
+        <summary>What does <span data-agent-text="my">my dot</span> see?</summary>
+        <p>Your street, neighbourhood, city, country and local time, plus how long you've been there. Exact coordinates are left out unless <span data-agent-text="name">your dot</span> specifically asks for them, and only in Normal mode.</p>
+      </details>
+      <details name="faq">
+        <summary>Will <span data-agent-text="my">my dot</span> message me every time I move?</summary>
+        <p>No. <span data-agent-text="Name">Your dot</span> only hears about a place once you've stayed more than 10 minutes, or right away when you land in a new country. Most moves pass quietly.</p>
       </details>
       <details name="faq">
         <summary>Who else can see where I am?</summary>
@@ -646,7 +703,7 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
       </details>
       <details name="faq">
         <summary>Can I pause it or share less?</summary>
-        <p>Yes, any time, on your Whereabouts page. Choose Normal, City only (your dot sees just your city and country) or Paused. One tap on Stop also cancels every place reminder your dot has set.</p>
+        <p>Yes, any time, on your Whereabouts page. Choose Normal, City only (<span data-agent-text="name">your dot</span> sees just your city and country) or Paused. One tap on Stop also cancels every place reminder <span data-agent-text="name">your dot</span> has set.</p>
       </details>
       <details name="faq">
         <summary>How long is my location kept?</summary>
@@ -688,6 +745,7 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
   </div>
 </footer>
 
+<script src="assets/agent.js" defer></script>
 <script src="assets/demo.js" defer></script>
 </body>
 </html>

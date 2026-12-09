@@ -447,3 +447,33 @@
   if (motion.addEventListener) motion.addEventListener("change", onMotion);
   else if (motion.addListener) motion.addListener(onMotion);
 })();
+
+(function () {
+  "use strict";
+  var cue = document.querySelector(".cue"), target = document.getElementById("examples");
+  if (!cue || !target) return;
+  cue.hidden = false;
+  var on = false, timer = 0;
+  function show(v) {
+    if (v === on) return;
+    on = v;
+    cue.classList.toggle("on", v);
+  }
+  function check() {
+    show(window.scrollY < 40 && target.getBoundingClientRect().top > window.innerHeight * 0.6);
+  }
+  function arm(ms) {
+    clearTimeout(timer);
+    timer = setTimeout(check, ms);
+  }
+  arm(1600);
+  window.addEventListener("scroll", function () {
+    if (window.scrollY >= 40) { clearTimeout(timer); show(false); }
+    else arm(900);
+  }, { passive: true });
+  window.addEventListener("resize", function () { arm(300); });
+  cue.addEventListener("click", function () {
+    show(false);
+    target.scrollIntoView({ block: "start" });
+  });
+})();
