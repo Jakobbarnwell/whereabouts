@@ -23,6 +23,7 @@
   var word = document.querySelector("h1 .dw");
   var gh = document.querySelector(".gh");
   var fxRoot = document.getElementById("talkfx");
+  var hero = document.querySelector(".hero");
 
   var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   var tallQuery = window.matchMedia("(max-width: 759px), (max-aspect-ratio: 9/10)");
@@ -43,7 +44,7 @@
     fill(inner, src);
     outer.appendChild(inner);
     fxRoot.appendChild(outer);
-    var b = { kind: kind, el: outer, inner: inner, from: from, to: to, on: false, w: 0, h: 0, x: 0, y: 0, mode: "up", tx: -1 };
+    var b = { kind: kind, el: outer, inner: inner, from: from, to: to, on: false, st: "", w: 0, h: 0, x: 0, y: 0, mode: "up", tx: -1 };
     bubbles.push(b);
     return b;
   }
@@ -53,8 +54,12 @@
     var n = i + 1;
     var says = all(".say", c);
     says.forEach(function (el, k) {
-      var kind = el.classList.contains("you") ? "you" : "dot";
+      var kind = el.classList.contains("you") ? "you" : el.classList.contains("mail") ? "mail" : "dot";
       var key = el.getAttribute("data-said");
+      if (kind === "mail") {
+        addBubble(kind, el, TL.mail[0], TL.mail[1]);
+        return;
+      }
       var to = n + 0.86;
       for (var j = k + 1; j < says.length; j++) {
         if (says[j].classList.contains("dot")) {
@@ -87,21 +92,26 @@
     };
     var g = gh.getBoundingClientRect();
     var wr = word.getBoundingClientRect();
+    var ic = parseFloat(window.getComputedStyle(pill).getPropertyValue("--ic")) || 56;
+    var f1 = tall ? 16 : 18;
     geo.dock = {
       f0: parseFloat(window.getComputedStyle(word).fontSize) || 60,
-      f1: tall ? 14 : 15,
-      x0: wr.left,
+      f1: f1,
+      x0: wr.left + wr.width / 2,
       y0: wr.top + y + wr.height / 2,
-      x1: vw - g.right + (tall ? 35 : 39),
-      y1: g.top + g.height / 2,
-      bottom: g.bottom
+      x1: vw / 2,
+      y1: g.top + ic + 5 + f1 * pillRatio / 2,
+      bottom: g.top + ic + 5 + f1 * pillRatio
     };
+    geo.heroTop = hero.getBoundingClientRect().top + y;
+    var prime = document.querySelector(".prime").getBoundingClientRect();
+    geo.prime = prime.top + y + Math.max(0, prime.height - geo.vh) / 2;
     var btn = document.querySelector(".hero .btn").getBoundingClientRect();
-    geo.heroEnd = btn.bottom + y - g.bottom;
+    geo.heroEnd = btn.bottom + y - geo.dock.bottom;
     bubbles.forEach(function (b) {
       b.w = b.inner.offsetWidth;
       b.h = b.inner.offsetHeight;
-      if (b.kind === "dot") b.rect = { x: b.el.offsetLeft, y: b.el.offsetTop, w: b.w, h: b.h };
+      if (b.kind !== "you") b.rect = { x: b.el.offsetLeft + b.inner.offsetLeft, y: b.el.offsetTop + b.inner.offsetTop, w: b.w, h: b.h };
     });
     dockAt = -1;
     dock();
@@ -136,22 +146,31 @@
     var show = reduced || p > 0;
     root.classList.toggle("docking", show && !reduced);
     pill.classList.toggle("on", show);
-    if (!show) return;
+    if (!show) {
+      hero.style.removeProperty("--cut");
+      return;
+    }
+    hero.style.setProperty("--cut", Math.round(d.bottom + 6 + y - geo.heroTop) + "px");
     var ey = ease(sat(p / 0.55)), ex = ease(sat((p - 0.3) / 0.7));
-    var fs = d.f0 + (d.f1 - d.f0) * ease(sat(p / 0.7));
+    var fs = reduced ? d.f1 : d.f0 + (d.f1 - d.f0) * ease(sat(p / 0.7));
     var yc = reduced ? d.y1 : (d.y0 - y) + (d.y1 - (d.y0 - y)) * ey;
-    var x = reduced ? d.x1 : d.x0 + (d.x1 - d.x0) * ex;
+    var cx = reduced ? d.x1 : d.x0 + (d.x1 - d.x0) * ex;
     var h = fs * pillRatio;
+    var w = fs * (pillTight + (pillLoose - pillTight) * e) / 100;
     pill.style.fontSize = fs.toFixed(2) + "px";
     pill.style.letterSpacing = (-0.04 * (1 - e)).toFixed(4) + "em";
     pill.style.setProperty("--e", e.toFixed(4));
-    pill.style.transform = "translate3d(" + x.toFixed(1) + "px," + (yc - h / 2).toFixed(1) + "px,0)";
+    pill.style.transform = "translate3d(" + (cx - w / 2).toFixed(1) + "px," + (yc - h / 2).toFixed(1) + "px,0)";
   }
-  var pillRatio = 1.2;
+  var pillRatio = 1.2, pillTight = 380, pillLoose = 400;
   function measurePill() {
     if (!pill) return;
-    pill.style.fontSize = "100px";
     var lb = pill.querySelector(".lb");
+    pill.style.fontSize = "100px";
+    pill.style.letterSpacing = "-0.04em";
+    pillTight = lb.getBoundingClientRect().width || pillTight;
+    pill.style.letterSpacing = "0em";
+    pillLoose = lb.getBoundingClientRect().width || pillLoose;
     pillRatio = (lb.offsetHeight || 120) / 100;
     dockAt = -1;
   }
@@ -173,7 +192,7 @@
   }
 
   var WINDOWS = {
-    shop: [[1.02, 2.74]],
+    shop: [[TL.ring[0], 2.74]],
     cafe: [[TL.route[0] + 0.06, 2.9]],
     work: [[2.8, 4.0]],
     paris: [[3.88, 4.3], [4.94, 5.86]],
@@ -229,6 +248,19 @@
     var t = info.t, you = info.at.you, vw = window.innerWidth, vh = window.innerHeight;
     var dotOn = null;
     bubbles.forEach(function (b) {
+      if (b.kind === "mail") {
+        var st = t < b.from ? "" : t < b.to ? "on" : "gone";
+        if (st !== b.st) {
+          var was = b.st;
+          b.st = st;
+          b.on = st === "on";
+          b.el.classList.toggle("on", st === "on");
+          b.el.classList.toggle("gone", st === "gone");
+          if (st === "gone" && was === "on") speak();
+        }
+        if (b.on) dotOn = b.rect;
+        return;
+      }
       var on = t >= b.from && t < b.to;
       if (b === heroBubble) on = on && info.found >= 0.99 && docked >= 0.98 && (window.scrollY || 0) > geo.heroEnd;
       if (on !== b.on) {
@@ -306,7 +338,7 @@
     root.classList.remove("live", "docking");
     root.classList.add("nogl");
     Object.keys(tagEls).forEach(function (k) { tagEls[k].classList.remove("on"); });
-    bubbles.forEach(function (b) { b.on = false; b.el.classList.remove("on"); });
+    bubbles.forEach(function (b) { b.on = false; b.st = ""; b.el.classList.remove("on", "gone"); });
     loadStills();
     stillOn = -1;
     scheduleFallback();
@@ -342,7 +374,52 @@
     measure();
   }, reduced ? 0 : 1250);
 
+  var cue = document.querySelector(".cue"), cueTimer = 0, cueOn = false;
+  var cueAvoid = all(".hero-in, .card");
+  function cueClear() {
+    var r = cue.getBoundingClientRect();
+    for (var i = 0; i < cueAvoid.length; i++) {
+      var a = cueAvoid[i].getBoundingClientRect();
+      if (a.bottom > r.top - 12 && a.top < r.bottom + 12 && a.right > r.left - 12 && a.left < r.right + 12) return false;
+    }
+    return true;
+  }
+  function showCue(on) {
+    if (!cue || on === cueOn) return;
+    cueOn = on;
+    cue.classList.toggle("on", on);
+  }
+  function armCue(delay) {
+    if (!cue) return;
+    clearTimeout(cueTimer);
+    cueTimer = setTimeout(function () {
+      var y = window.scrollY || window.pageYOffset || 0;
+      showCue(!!geo && y < geo.rest - geo.vh * 0.4 && cueClear());
+    }, delay);
+  }
+  function nextStop() {
+    var y = window.scrollY || window.pageYOffset || 0, g = geo;
+    var stops = [g.prime];
+    g.ch.forEach(function (c) { stops.push(c.top + Math.max(0, c.h - g.pin) * 0.69 / TL.pin); });
+    stops.push(g.rest);
+    for (var i = 0; i < stops.length; i++) if (stops[i] > y + 24) return stops[i];
+    return null;
+  }
+  if (cue) {
+    cue.addEventListener("click", function () {
+      if (!geo) return;
+      var s = nextStop();
+      showCue(false);
+      if (s !== null) window.scrollTo({ top: Math.round(s), behavior: reduced ? "auto" : "smooth" });
+    });
+    armCue(reduced ? 400 : 1800);
+  }
+
   function onScroll() {
+    if (cue) {
+      showCue(false);
+      armCue(reduced ? 400 : 1100);
+    }
     if (api) {
       api.setTarget(storyT());
       dock();

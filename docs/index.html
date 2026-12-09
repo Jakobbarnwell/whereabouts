@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Whereabouts: quiet live location for ChatGPT Dot</title>
-<meta name="description" content="Let ChatGPT Dot know roughly where you are, so it can help at the right moment and stay quiet the rest of the time. Free on Cloudflare, private, works on iPhone and Android.">
+<title>Whereabouts: let your dot know where you are</title>
+<meta name="description" content="Whereabouts tells your ChatGPT dot where you are, so it can help at the right moment. Free, open-source, and self-hosted.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f8f7f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Whereabouts: quiet live location for ChatGPT Dot">
-<meta property="og:description" content="Let Dot know roughly where you are, so it can help at the right moment and stay quiet the rest of the time. Free on Cloudflare, works on iPhone and Android.">
+<meta property="og:title" content="Whereabouts: let your dot know where you are">
+<meta property="og:description" content="Free, open-source, and self-hosted.">
 <meta property="og:url" content="https://jakobbarnwell.github.io/whereabouts/">
 <meta property="og:image" content="https://jakobbarnwell.github.io/whereabouts/og.png">
 <meta property="og:image:width" content="3200">
 <meta property="og:image:height" content="1800">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Whereabouts: quiet live location for ChatGPT Dot">
-<meta name="twitter:description" content="Let Dot know roughly where you are, so it can help at the right moment and stay quiet the rest of the time. Free on Cloudflare, works on iPhone and Android.">
+<meta name="twitter:title" content="Whereabouts: let your dot know where you are">
+<meta name="twitter:description" content="Free, open-source, and self-hosted.">
 <meta name="twitter:image" content="https://jakobbarnwell.github.io/whereabouts/og.png">
 <link rel="canonical" href="https://jakobbarnwell.github.io/whereabouts/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141413' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='10' r='3'/%3E%3Cpath d='M12 2a8 8 0 0 0-8 8c0 5.4 7 11.5 7.3 11.8a1 1 0 0 0 1.4 0C13 21.5 20 15.4 20 10a8 8 0 0 0-8-8z'/%3E%3C/svg%3E">
@@ -33,11 +33,15 @@
   --line-strong: #d3cfc4;
   --accent: #141413;
   --accent-fg: #ffffff;
-  --seg-bg: #e8e5dd;
-  --seg-on: #ffffff;
-  --seg-ring: #cdc9bd;
-  --seg-lift: rgba(20, 20, 19, 0.1);
   --ok: #15803d;
+  --map: #f3f1eb;
+  --st-1: #e2ded4;
+  --st-2: #d2cdc0;
+  --st-3: #bcb6a6;
+  --coast: #aca698;
+  --dot: #bac1d3;
+  --watch: #6c7894;
+  --watch-fill: rgba(108, 120, 148, 0.13);
   --margin: clamp(20px, 3.2vw, 48px);
   --gap: clamp(16px, 2vw, 28px);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -62,11 +66,14 @@
     --line-strong: #46464d;
     --accent: #f4f4f5;
     --accent-fg: #111111;
-    --seg-bg: #121214;
-    --seg-on: #3a3a41;
-    --seg-ring: #5c5c64;
-    --seg-lift: rgba(0, 0, 0, 0.55);
     --ok: #4ade80;
+    --map: #141416;
+    --st-1: #242428;
+    --st-2: #303036;
+    --st-3: #45454d;
+    --coast: #5a5a63;
+    --watch: #aeb7cc;
+    --watch-fill: rgba(174, 183, 204, 0.12);
   }
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -91,7 +98,7 @@ h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; }
 h1, h2, h3 { font-weight: 600; letter-spacing: -0.025em; text-wrap: balance; }
 code { font-family: var(--mono); font-size: 0.86em; }
 p code, li code, dd code, summary code { background: var(--surface-2); padding: 0.08em 0.36em; border-radius: 5px; overflow-wrap: anywhere; }
-.wrap { width: 100%; max-width: 1320px; margin: 0 auto; padding: 0 var(--margin); }
+.wrap { width: 100%; max-width: 1440px; margin: 0 auto; padding: 0 var(--margin); }
 .pin { width: 20px; height: 20px; flex: none; }
 
 .btn {
@@ -111,70 +118,158 @@ p code, li code, dd code, summary code { background: var(--surface-2); padding: 
 .link { font-size: 15px; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .link:hover { text-decoration-color: var(--ink); }
 
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: min(100svh, 860px); }
 .hero-text { display: flex; flex-direction: column; padding: 28px var(--margin) 56px; }
 .wordmark { display: inline-flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; text-decoration: none; }
 .hero-copy { max-width: 580px; margin-top: auto; padding-top: 64px; }
 h1 { font-size: var(--t-display); line-height: 1.04; letter-spacing: -0.035em; }
-.lede { margin-top: 22px; max-width: 38ch; font-size: 19px; line-height: 1.5; color: var(--muted); }
+.lede { margin-top: 18px; max-width: 38ch; font-size: 19px; line-height: 1.5; color: var(--muted); }
 .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 30px; }
 .hero-actions .link { margin-left: 8px; }
 .hero-stage { display: flex; flex-direction: column; padding: 28px var(--margin) 56px; background: var(--surface); }
-.topnav { display: flex; justify-content: flex-end; gap: 24px; font-size: 15px; }
+.topnav { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px 24px; font-size: 15px; }
 .topnav a { text-decoration: none; font-weight: 500; }
 .topnav a:hover { text-decoration: underline; }
 .hero-figure { flex: 1; display: flex; justify-content: center; align-items: center; padding-top: 32px; }
-.hero-figure > * { width: min(100%, 480px); }
+.hero-figure > * { width: min(100%, 520px); }
 
-[data-ui] { font-family: var(--sans); color: var(--ink); }
-.ui-card { background: var(--panel); border-radius: 12px; padding: 20px; border: 1px solid var(--line); }
-.ui-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ui-card { background: var(--panel); border-radius: 12px; padding: 16px; border: 1px solid var(--line); }
+.ui-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 2px 4px 14px; }
 .ui-title { font-size: 15px; font-weight: 600; letter-spacing: -0.015em; }
 .ui-kicker { font-size: 12px; color: var(--muted); font-weight: 500; }
-.segmented { display: inline-flex; background: var(--seg-bg); border: 1px solid var(--line); border-radius: 9px; padding: 2px; gap: 2px; }
-.segmented button {
-  font: 500 13px/1 var(--sans); color: var(--muted);
-  border: 0; background: transparent; padding: 6px 12px; border-radius: 7px; cursor: pointer;
-  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
-}
-.segmented button:hover { color: var(--ink); }
-.segmented button[aria-pressed="true"] { background: var(--seg-on); color: var(--ink); font-weight: 500; box-shadow: 0 0 0 1px var(--seg-ring), 0 1px 2px var(--seg-lift); }
-.seen { margin-top: 16px; background: var(--surface); border-radius: 10px; padding: 20px; min-height: 196px; display: flex; flex-direction: column; transition: opacity 160ms ease; }
-.seen.out { opacity: 0; }
-.seen-state { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-.seen-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
-.seen-state i.off { background: var(--muted); }
-.seen-place { margin-top: 12px; font-size: 26px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; }
-.seen-street { margin-top: 4px; font-size: 15px; color: var(--muted); min-height: 1.5em; }
-.seen-facts { margin-top: auto; padding-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
-.seen-facts span { font-size: 13px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font-variant-numeric: tabular-nums; }
-.seen-note { margin-top: 12px; font-size: 13.5px; color: var(--muted); min-height: 2.9em; }
+.seen-facts { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+.seen-facts span { font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font-variant-numeric: tabular-nums; }
 
-section { padding-top: clamp(56px, 5.5vw, 80px); }
-.sec-head { max-width: 680px; }
+.demo { position: relative; }
+.stage { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--map); border: 1px solid var(--line); isolation: isolate; }
+.map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; fill: none; }
+.map .l-minor { stroke: var(--st-1); stroke-width: 1; }
+.map .l-mid { stroke: var(--st-2); stroke-width: 1.5; }
+.map .l-major { stroke: var(--st-3); stroke-width: 2.2; }
+.map .l-world { stroke: var(--coast); stroke-width: 1; }
+.fx * { vector-effect: non-scaling-stroke; }
+.fx .ring { stroke: var(--watch); stroke-width: 2; stroke-linecap: round; }
+.fx .ring-fill { fill: var(--watch-fill); }
+.fx .bloom { fill: var(--watch-fill); stroke: var(--watch); stroke-width: 1.2; }
+.fx .trail { stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 1.5 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.fx .route { stroke: var(--ink); stroke-width: 2.4; stroke-dasharray: 7 5; stroke-linejoin: round; }
+.fx .ripple { stroke: var(--ink); stroke-width: 1.5; }
+.fx > * { opacity: 0; }
+.pins { position: absolute; inset: 0; pointer-events: none; }
+.pin-mark { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 300ms ease; }
+.pin-mark.on { opacity: 1; }
+.pin-mark::before { content: ""; position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 2.5px var(--ink); }
+.tag { position: absolute; left: 13px; top: 0; transform: translateY(-50%); white-space: nowrap; font-size: 12px; font-weight: 500; line-height: 1.3; padding: 3px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); }
+.tag.l { left: auto; right: 13px; }
+.tag.dark { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.me { position: absolute; left: 0; top: 0; z-index: 2; }
+.me::before { content: ""; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 3px var(--panel), 0 2px 8px rgba(0, 0, 0, 0.22); }
+.me::after { content: ""; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--ink); opacity: 0; animation: beacon 2.4s var(--ease-out) infinite; }
+.me .tag { left: 15px; }
+.tag.clock { left: 0; opacity: 0; font-variant-numeric: tabular-nums; transition: opacity 250ms ease; }
+.tag.clock.on { opacity: 1; }
+@keyframes beacon { 0% { transform: scale(1); opacity: 0.5; } 100% { transform: scale(3.2); opacity: 0; } }
+
+.head { position: absolute; left: 50%; top: 14px; z-index: 2; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 500; color: var(--ink); pointer-events: none; }
+.head i { position: relative; display: block; width: 34px; height: 34px; color: var(--dot); }
+.head i svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+.head i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--dot); opacity: 0; }
+.head.speak i::after { animation: speak 1s var(--ease-out); }
+@keyframes speak { 0% { transform: scale(0.8); opacity: 0.9; } 100% { transform: scale(2.1); opacity: 0; } }
+
+.talk { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 12px; }
+.say { width: fit-content; max-width: min(100%, 30em); padding: 9px 13px 10px; border-radius: 14px; font-size: 14.5px; line-height: 1.45; }
+.say.dot, .say.mail { background: var(--panel); border: 1px solid var(--line); color: var(--ink); }
+.say.dot b { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+.say.dot b::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle, transparent 0 37%, var(--dot) 41%); }
+.say.you { align-self: flex-end; background: var(--ink); color: var(--bg); }
+.mh { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+.mh svg { width: 14px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.ms { display: block; font-weight: 600; }
+.ml { display: block; margin-top: 2px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; color: var(--muted); }
+.replay { display: none; }
+
+.demo-live .demo:not(.still) .talk { position: absolute; inset: 0; z-index: 3; display: block; padding: 0; pointer-events: none; overflow: hidden; border-radius: 10px; }
+.demo-live .demo:not(.still) .say { position: absolute; max-width: min(calc(100% - 28px), 372px); opacity: 0; transition: opacity 280ms ease, transform 480ms var(--ease-out); box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.35); }
+.demo-live .demo:not(.still) .say.dot, .demo-live .demo:not(.still) .say.mail { left: 14px; right: 14px; top: 76px; margin: 0 auto; max-width: 372px; transform: translateY(-6px) scale(0.94); transform-origin: 50% 0; }
+.demo-live .demo:not(.still) .say.dot.on, .demo-live .demo:not(.still) .say.mail.on { opacity: 1; transform: none; }
+.demo-live .demo:not(.still) .say.mail.gone { opacity: 0; transform: translateY(-50px) scale(0.1); transition: opacity 300ms ease 200ms, transform 560ms var(--ease-out); }
+.demo-live .demo:not(.still) .say.dot b { display: none; }
+.demo-live .demo:not(.still) .say.you { left: 0; top: 0; }
+.demo-live .demo:not(.still) .say.you.on { opacity: 1; }
+.demo-live .demo:not(.still) .say.you::after { content: ""; position: absolute; left: var(--tx, 50%); bottom: -4px; width: 10px; height: 10px; margin-left: -5px; border-radius: 2px; background: inherit; transform: rotate(45deg); }
+.demo-live .demo:not(.still) .say.you.down::after { bottom: auto; top: -4px; }
+.demo-live .demo:not(.still) .replay {
+  position: absolute; right: 10px; top: 10px; z-index: 4;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px 0 9px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink);
+  font: 500 12.5px/1 var(--sans); cursor: pointer;
+  transition: background 140ms ease;
+}
+.demo-live .demo:not(.still) .replay:hover { background: var(--surface); }
+.replay svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+section { padding-top: clamp(64px, 7vw, 104px); }
+.sec-head { max-width: 720px; }
 h2 { font-size: var(--t-h2); line-height: 1.12; }
-.sec-intro { margin-top: 12px; max-width: 58ch; color: var(--muted); }
+.sec-intro { margin-top: 12px; max-width: 58ch; color: var(--muted); font-size: 17px; }
+
+.ex-grid { margin-top: 32px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ex { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.ex h3 { font-size: var(--t-h3); line-height: 1.25; }
+.ex-copy p { margin-top: 6px; font-size: 15px; color: var(--muted); max-width: 46ch; }
+.demo-live .ex .demo:not(.still) { margin-top: auto; }
+.closer { margin-top: 40px; font-size: var(--t-h2); font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; text-wrap: balance; }
+
+.ways { margin-top: 28px; list-style: none; padding: 0; counter-reset: way; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.way { counter-increment: way; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 18px; }
+.way h3 { display: flex; align-items: baseline; gap: 12px; font-size: var(--t-h3); line-height: 1.25; }
+.way h3::before { content: counter(way); font-size: 24px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; min-width: 0.7em; color: var(--muted); }
+.way .talk { margin-top: auto; padding-top: 0; }
+
+.facts { margin-top: 40px; list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.facts li { padding-top: 16px; border-top: 2px solid var(--ink); }
+.facts h3 { font-size: var(--t-h3); line-height: 1.25; }
+.facts p { margin-top: 6px; color: var(--muted); max-width: 40ch; }
+
+.box { margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 20px; }
+.box summary { cursor: pointer; font-size: 14.5px; font-weight: 500; color: var(--ink); }
+.box summary:hover { text-decoration: underline; }
+.box[open] summary { margin-bottom: 16px; }
+.flow { list-style: none; padding: 0 0 6px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); counter-reset: flow; }
+.flow li { counter-increment: flow; }
+.flow h3 { display: flex; align-items: center; gap: 10px; font-size: 16px; line-height: 1.3; }
+.flow h3::before { content: counter(flow); display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 12.5px; letter-spacing: 0; }
+.flow p { margin-top: 6px; font-size: 14.5px; color: var(--muted); }
+.chip { display: inline-block; margin-top: 10px; padding: 5px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.dev dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px var(--gap); padding-bottom: 4px; }
+.dev dt { font-size: 13.5px; font-weight: 600; }
+.dev dd { margin-top: 3px; font-size: 13.5px; color: var(--muted); }
 
 .steps { margin-top: 32px; list-style: none; padding: 0; counter-reset: step; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-#step-4 { grid-column: 1 / -1; }
 .step { counter-increment: step; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; }
 .step-head { display: flex; align-items: baseline; gap: 12px; }
 .step-head::before { content: counter(step); font-size: 24px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; min-width: 0.7em; color: var(--muted); }
 .step h3 { font-size: var(--t-h3); line-height: 1.25; }
 .step-body { margin-top: 14px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
-.step-body ol { padding-left: 1.2em; }
-.step-body li + li { margin-top: 7px; }
-.step-body li::marker { color: var(--muted); }
-.step-note { font-size: var(--t-small); color: var(--muted); }
+.step-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.step details summary { cursor: pointer; font-size: var(--t-small); font-weight: 500; color: var(--muted); }
+.step details summary:hover { color: var(--ink); }
+.step details[open] summary { margin-bottom: 8px; }
+.step details p, .step details ul { font-size: var(--t-small); color: var(--muted); }
+.step details ul { padding-left: 1.2em; }
+.step details li + li { margin-top: 6px; }
+.step details p + p { margin-top: 8px; }
+.then { margin-top: 28px; font-size: 19px; font-weight: 500; letter-spacing: -0.01em; }
 
 .mini { margin-top: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13px; }
 .mini-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .mini-brand { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .mini-brand .pin { width: 15px; height: 15px; }
 .mini-tag { font-size: 11.5px; color: var(--muted); }
-.mini-title { font-weight: 600; font-size: 13px; }
-.mini-input { margin-top: 7px; border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; letter-spacing: 0.18em; color: var(--muted); font-size: 12px; }
-.mini-btn { display: inline-block; margin-top: 9px; background: var(--accent); color: var(--accent-fg); border-radius: 7px; padding: 6px 10px; font-weight: 500; font-size: 12.5px; }
+.mini-list { list-style: none; padding: 0; display: grid; gap: 6px; }
+.mini-list li { display: flex; align-items: center; gap: 8px; }
+.mini-list li::before { content: ""; width: 14px; height: 14px; flex: none; border-radius: 50%; background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7.2l2 2 4-4.4'/%3E%3C/svg%3E") center / 14px no-repeat; }
 .mini-pair { display: flex; align-items: center; gap: 12px; }
 .mini-qr { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; width: 64px; flex: none; padding: 5px; background: #fff; border-radius: 6px; border: 1px solid var(--line); }
 .mini-qr b { aspect-ratio: 1; background: #141413; border-radius: 1px; }
@@ -184,93 +279,53 @@ h2 { font-size: var(--t-h2); line-height: 1.12; }
 .mini-copy-demo code { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mini-copy-demo span { background: var(--accent); color: var(--accent-fg); border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 500; flex: none; }
 
-.copy-btn {
-  flex: none; min-height: 36px; padding: 0 14px; border: 1px solid var(--accent); border-radius: 8px;
-  background: var(--accent); color: var(--accent-fg);
-  font: 500 13.5px/1 var(--sans); cursor: pointer;
-  transition: transform 140ms var(--ease-out), opacity 140ms ease, background 140ms ease;
-}
-.copy-btn:hover { opacity: 0.88; }
-.copy-btn:active { transform: scale(0.97); }
-.copy-btn.quiet { background: var(--panel); color: var(--ink); border-color: var(--line-strong); }
-.copy-btn.quiet:hover { opacity: 1; background: var(--surface); }
-.copy-btn.done, .copy-btn.quiet.done { background: var(--ok); border-color: var(--ok); color: #fff; }
+.faq-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--gap); align-items: start; }
+.faq { border-top: 1px solid var(--line); }
+.faq details { border-bottom: 1px solid var(--line); }
+.faq summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; cursor: pointer; font-size: 16.5px; font-weight: 500; letter-spacing: -0.01em; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 4px; border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: translateY(-3px) rotate(45deg); transition: transform 200ms var(--ease-out); }
+.faq details[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+.faq summary:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
+.faq details p { padding: 0 40px 18px 0; color: var(--muted); max-width: 62ch; }
 
-details { border-radius: 10px; }
-summary { cursor: pointer; font-size: var(--t-small); font-weight: 500; color: var(--muted); }
-summary:hover { color: var(--ink); }
-details[open] summary { margin-bottom: 10px; }
-details > p, details > ul { font-size: var(--t-small); color: var(--muted); }
-details > p + p { margin-top: 8px; }
-details > ul { padding-left: 1.2em; }
-details > ul li + li { margin-top: 6px; }
-
-.prompt { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
-.prompt.rec { border-color: var(--line-strong); }
-.prompt-top { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
-.prompt-top strong { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
-.prompt p { margin-top: 8px; font-size: 14.5px; line-height: 1.55; color: var(--muted); }
-.prompt.rec p { color: var(--ink); }
-.more-prompts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-
-.moments { margin-top: 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
-.moment h3 { font-size: 17px; line-height: 1.25; }
-.moment > p { margin-top: 6px; font-size: 15px; color: var(--muted); }
-.dot-card { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 15px 17px; }
-.dot-from { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 7px; }
-.dot-avatar { width: 18px; height: 18px; border-radius: 50%; background: var(--ink); display: inline-block; position: relative; flex: none; }
-.dot-avatar::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--surface); }
-.dot-msg { font-size: 14.5px; }
-.dot-msg.silent { color: var(--muted); font-style: italic; }
-
-.privacy-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap); align-items: start; }
-.privacy-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px 22px; }
-.privacy-row { padding: 16px 0; border-bottom: 1px solid var(--line); }
-.privacy-row:last-child { border-bottom: 0; }
-.privacy-row h3 { font-size: 16px; line-height: 1.3; }
-.privacy-row p { margin-top: 5px; font-size: 15px; color: var(--muted); }
-.dev { margin-top: 16px; background: var(--surface); border: 1px solid var(--line); padding: 14px 20px; }
-.dev summary { font-size: 14.5px; color: var(--ink); }
-.dev[open] summary { margin-bottom: 14px; }
-.dev dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px var(--gap); padding-bottom: 4px; }
-.dev dt { font-size: 13.5px; font-weight: 600; }
-.dev dd { margin-top: 3px; font-size: 13.5px; color: var(--muted); }
-
-footer { padding: 48px 0 28px; margin-top: 24px; border-top: 1px solid var(--line); }
+footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 1px solid var(--line); }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px 24px; font-size: var(--t-small); color: var(--muted); }
-.foot nav { display: flex; gap: 22px; }
+.foot nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 .foot a { color: var(--ink); text-decoration: none; }
 .foot a:hover { text-decoration: underline; }
 
 @media (max-width: 1120px) {
   .steps { grid-template-columns: minmax(0, 1fr); }
-  .more-prompts { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 960px) {
-  .moments { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .privacy-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .ways { grid-template-columns: minmax(0, 1fr); }
+  .way .talk { margin-top: 0; }
+  .ex-grid { grid-template-columns: minmax(0, 1fr); }
+  .facts, .flow { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .faq-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 }
 @media (max-width: 860px) {
-  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .hero-text { padding-bottom: 36px; }
   .hero-copy { padding-top: 40px; }
   .hero-stage { padding-top: 28px; padding-bottom: 36px; }
   .hero-stage .topnav { display: none; }
   .hero-figure { padding-top: 0; }
-  .lede { font-size: 16.5px; }
+  .lede { font-size: 17px; }
   .dev dl { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
-  .step { padding: 20px 18px; }
-  .ui-card { padding: 16px; }
-  .seen { padding: 16px; }
-  .seen-place { font-size: 22px; }
-  .segmented button { padding: 8px 9px; }
-  .prompt-top { align-items: flex-start; }
-  .privacy-panel { padding: 4px 18px; }
-  .dev { padding: 14px 16px; }
+  .ex, .way, .step { padding: 18px 16px; }
+  .ui-card { padding: 12px; }
+  .stage { aspect-ratio: 1 / 1.15; }
+  .say { font-size: 14px; }
+  .faq details p { padding-right: 0; }
   .hero-actions .btn { flex: 1 1 100%; }
   .hero-actions .link { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; transition-delay: 0s !important; }
 }
 </style>
 </head>
@@ -283,14 +338,10 @@ footer { padding: 48px 0 28px; margin-top: 24px; border-top: 1px solid var(--lin
       Whereabouts
     </a>
     <div class="hero-copy">
-      <h1>Quiet live location for ChatGPT Dot.</h1>
-      <p class="lede">Dot knows roughly where you are, so it can help at the right moment and stay quiet the rest of the time. Free on Cloudflare, works on iPhone and Android.</p>
+      <h1>Let your dot know where you are</h1>
+      <p class="lede">Free, open-source, and self-hosted.</p>
       <div class="hero-actions">
-        <a class="btn" href="#setup">Start 4-step setup</a>
-        <a class="btn quiet" href="https://deploy.workers.cloudflare.com/?url=https://github.com/Jakobbarnwell/whereabouts">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19z"/></svg>
-          Deploy to Cloudflare
-        </a>
+        <a class="btn" href="#setup">Set it up</a>
         <a class="link" href="https://github.com/Jakobbarnwell/whereabouts">GitHub</a>
       </div>
     </div>
@@ -298,31 +349,28 @@ footer { padding: 48px 0 28px; margin-top: 24px; border-top: 1px solid var(--lin
 
   <div class="hero-stage">
     <nav class="topnav" aria-label="Page">
-      <a href="#setup">Setup</a>
       <a href="#examples">Examples</a>
-      <a href="#privacy">Privacy</a>
+      <a href="#how">How it works</a>
+      <a href="#setup">Setup</a>
+      <a href="#questions">Questions</a>
       <a href="https://github.com/Jakobbarnwell/whereabouts">GitHub</a>
     </nav>
     <div class="hero-figure">
-      <div class="ui-card" data-ui>
+      <div class="ui-card">
         <div class="ui-head">
-          <div>
-            <div class="ui-title">Try the sharing modes</div>
-            <div class="ui-kicker">Interactive example</div>
-          </div>
-          <div class="segmented" role="group" aria-label="Example sharing mode">
-            <button type="button" data-mode="normal" aria-pressed="true">Normal</button>
-            <button type="button" data-mode="city" aria-pressed="false">City only</button>
-            <button type="button" data-mode="paused" aria-pressed="false">Paused</button>
-          </div>
+          <div class="ui-title">What your dot sees</div>
+          <div class="ui-kicker">Example</div>
         </div>
-        <div class="seen" id="seen" aria-live="polite">
-          <span class="seen-state"><i id="seen-dot"></i><span id="seen-status">Example · Normal</span></span>
-          <p class="seen-place" id="seen-place">Montmartre, Paris</p>
-          <p class="seen-street" id="seen-street">Rue des Abbesses</p>
-          <p class="seen-facts" id="seen-facts"><span>Here for 18 min</span><span>Local time 14:32</span></p>
-        </div>
-        <p class="seen-note" id="seen-note">Exact GPS coordinates stay hidden unless Dot asks for them.</p>
+        <figure class="demo" data-scene="hero">
+          <div class="stage">
+            <svg class="map" viewBox="140 120 680 460" aria-hidden="true"><use class="l-minor" href="assets/maps.svg#minor"/><use class="l-mid" href="assets/maps.svg#mid"/><use class="l-major" href="assets/maps.svg#major"/></svg>
+            <div class="head" aria-hidden="true"><i><svg viewBox="0 0 80 80"><path fill-rule="evenodd" d="M40 0a40 40 0 1 1 0 80a40 40 0 1 1 0-80zm0 24.16a15.84 15.84 0 1 0 0 31.68a15.84 15.84 0 1 0 0-31.68z"/></svg></i>your dot</div>
+          </div>
+          <div class="talk">
+            <p class="say dot" data-k="hi"><b>Your dot</b>Hey, looks like you're on Rue du Général Blaise.</p>
+          </div>
+        </figure>
+        <p class="seen-facts"><span>Rue du Général Blaise</span><span>Paris, France</span><span>Local time 08:40</span></p>
       </div>
     </div>
   </div>
@@ -330,189 +378,296 @@ footer { padding: 48px 0 28px; margin-top: 24px; border-top: 1px solid var(--lin
 
 <main>
 
+<section id="examples" aria-labelledby="examples-title">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="examples-title">Letting your dot know where you are can make it much more useful.</h2>
+    </div>
+    <div class="ex-grid">
+      <article class="ex">
+        <div class="ex-copy">
+          <h3>Remember the parcel</h3>
+          <p>When a tracking email arrives, your dot sets an area around the pickup shop and speaks up when you walk in. Then the reminder removes itself.</p>
+        </div>
+        <figure class="demo" data-scene="parcel">
+          <div class="stage">
+            <svg class="map" viewBox="-360 -340 900 720" aria-hidden="true"><use class="l-minor" href="assets/maps.svg#minor"/><use class="l-mid" href="assets/maps.svg#mid"/><use class="l-major" href="assets/maps.svg#major"/></svg>
+            <div class="head" aria-hidden="true"><i><svg viewBox="0 0 80 80"><path fill-rule="evenodd" d="M40 0a40 40 0 1 1 0 80a40 40 0 1 1 0-80zm0 24.16a15.84 15.84 0 1 0 0 31.68a15.84 15.84 0 1 0 0-31.68z"/></svg></i>your dot</div>
+          </div>
+          <div class="talk">
+            <p class="say mail" data-k="mail"><span class="mh"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1.5 1.5h13v9h-13zM1.5 2l6.5 5 6.5-5"/></svg>New email</span><span class="ms">Your parcel is ready for pickup</span><span class="ml">Track your parcel</span></p>
+            <p class="say dot" data-k="set"><b>Your dot</b>Your parcel's ready! It's at a shop near home, I'll ping you when you're close.</p>
+            <p class="say dot" data-k="fire"><b>Your dot</b>Btw, you're right by the parcel shop. It's open till 7 if you want to grab it.</p>
+          </div>
+          <button class="replay" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2v3.2h3.2"/></svg>Replay</button>
+        </figure>
+      </article>
+
+      <article class="ex">
+        <div class="ex-copy">
+          <h3>Find something nearby</h3>
+          <p>Ask something where your location matters. Your dot checks where you are before it answers.</p>
+        </div>
+        <figure class="demo" data-scene="nearby">
+          <div class="stage">
+            <svg class="map" viewBox="-200 -330 760 540" aria-hidden="true"><use class="l-minor" href="assets/maps.svg#minor"/><use class="l-mid" href="assets/maps.svg#mid"/><use class="l-major" href="assets/maps.svg#major"/></svg>
+            <div class="head" aria-hidden="true"><i><svg viewBox="0 0 80 80"><path fill-rule="evenodd" d="M40 0a40 40 0 1 1 0 80a40 40 0 1 1 0-80zm0 24.16a15.84 15.84 0 1 0 0 31.68a15.84 15.84 0 1 0 0-31.68z"/></svg></i>your dot</div>
+          </div>
+          <div class="talk">
+            <p class="say you" data-k="ask">Any good coffee around here?</p>
+            <p class="say dot" data-k="reply"><b>Your dot</b>Try Café Charbon, it's 6 min up Rue Oberkampf.</p>
+          </div>
+          <button class="replay" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2v3.2h3.2"/></svg>Replay</button>
+        </figure>
+      </article>
+
+      <article class="ex">
+        <div class="ex-copy">
+          <h3>Arrive at work</h3>
+          <p>After staying in a location for more than 10 minutes, your dot gets an updated location.</p>
+        </div>
+        <figure class="demo" data-scene="work">
+          <div class="stage">
+            <svg class="map" viewBox="-760 -560 1340 820" aria-hidden="true"><use class="l-minor" href="assets/maps.svg#minor"/><use class="l-mid" href="assets/maps.svg#mid"/><use class="l-major" href="assets/maps.svg#major"/></svg>
+            <div class="head" aria-hidden="true"><i><svg viewBox="0 0 80 80"><path fill-rule="evenodd" d="M40 0a40 40 0 1 1 0 80a40 40 0 1 1 0-80zm0 24.16a15.84 15.84 0 1 0 0 31.68a15.84 15.84 0 1 0 0-31.68z"/></svg></i>your dot</div>
+          </div>
+          <div class="talk">
+            <p class="say dot" data-k="reply"><b>Your dot</b>Made it to work! Dentist's at 2 and it's 25 min away, so I'll nudge you at 1:30.</p>
+          </div>
+          <button class="replay" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2v3.2h3.2"/></svg>Replay</button>
+        </figure>
+      </article>
+
+      <article class="ex">
+        <div class="ex-copy">
+          <h3>Land somewhere new</h3>
+          <p>Arrive in another country and your dot knows straight away.</p>
+        </div>
+        <figure class="demo" data-scene="travel">
+          <div class="stage">
+            <svg class="map" viewBox="-1600 -6200 13000 9750" aria-hidden="true"><use class="l-world" href="assets/maps.svg#world"/></svg>
+            <div class="head" aria-hidden="true"><i><svg viewBox="0 0 80 80"><path fill-rule="evenodd" d="M40 0a40 40 0 1 1 0 80a40 40 0 1 1 0-80zm0 24.16a15.84 15.84 0 1 0 0 31.68a15.84 15.84 0 1 0 0-31.68z"/></svg></i>your dot</div>
+          </div>
+          <div class="talk">
+            <p class="say dot" data-k="reply"><b>Your dot</b>Welcome to Tokyo! Your hotel in Shibuya is about 40 min by train.</p>
+          </div>
+          <button class="replay" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2v3.2h3.2"/></svg>Replay</button>
+        </figure>
+      </article>
+    </div>
+    <p class="closer">Your dot knows where you are, and where you go.</p>
+  </div>
+</section>
+
+<section id="how" aria-labelledby="how-title">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="how-title">How it works</h2>
+      <p class="sec-intro">Your dot gets your location in three ways.</p>
+    </div>
+    <ol class="ways">
+      <li class="way">
+        <h3>You settle somewhere for more than 10 minutes</h3>
+        <div class="talk">
+          <p class="say dot"><b>Your dot</b>Btw, last metro tonight from Abbesses is at 00:41.</p>
+        </div>
+      </li>
+      <li class="way">
+        <h3>You ask something where your location matters</h3>
+        <div class="talk">
+          <p class="say you">Do I need an umbrella today?</p>
+          <p class="say dot"><b>Your dot</b>Nope, it stays dry in Paris until tomorrow morning.</p>
+        </div>
+      </li>
+      <li class="way">
+        <h3>You enter or leave an area your dot is watching</h3>
+        <div class="talk">
+          <p class="say you">Remind me to grab milk on the way home.</p>
+          <p class="say dot"><b>Your dot</b>Will do. I'll ping you when you leave work.</p>
+        </div>
+      </li>
+    </ol>
+
+    <ul class="facts">
+      <li>
+        <h3>Free</h3>
+        <p>It runs on Cloudflare's free plan, and the phone app is free too. Nothing to subscribe to.</p>
+      </li>
+      <li>
+        <h3>Self-hosted</h3>
+        <p>It runs on your own Cloudflare account, so your location never passes through us or anyone else.</p>
+      </li>
+      <li>
+        <h3>Open source</h3>
+        <p>Whereabouts is just an open-source MCP server, a small connector between your phone and your dot. Every line is on GitHub.</p>
+      </li>
+    </ul>
+
+    <details class="box">
+      <summary>Learn more: from your phone to your dot</summary>
+      <ol class="flow">
+        <li>
+          <h3>Your phone</h3>
+          <p>The free Traccar Client app sends your location as you move.</p>
+          <span class="chip">48.8645° N, 2.3720° E</span>
+        </li>
+        <li>
+          <h3>Your Cloudflare account</h3>
+          <p>Your own free account stores it, turns it into a street, city and country, and deletes it after 30 days. It never passes through us.</p>
+          <span class="chip">Rue Oberkampf, Paris, France · 14:02</span>
+        </li>
+        <li>
+          <h3>Your dot</h3>
+          <p>Your dot hears when you've settled somewhere new or landed in another country, and steps in when it can help.</p>
+          <span class="chip">Settled on Rue Oberkampf for 10 minutes</span>
+        </li>
+      </ol>
+    </details>
+
+    <details class="box dev">
+      <summary>For developers: technical and security details</summary>
+      <dl>
+        <div><dt>What your dot can do</dt><dd>1 read-only MCP tool (<code>user_location</code>) and 0 write tools. Raw coordinates are left out unless your dot passes <code>include_coordinates: true</code> in Normal mode.</dd></div>
+        <div><dt>Events</dt><dd>2 MCP Events: <code>location.visit</code> (10-minute settle, immediate country change, departure over 200 m) and <code>location.geofence</code> (address, enter or leave, radius at least 150 m, deleted on unsubscribe).</dd></div>
+        <div><dt>Where it runs</dt><dd>Cloudflare Worker, D1 database and a 5-minute Cron Trigger on the free plan. Location points are deleted after 30 days.</dd></div>
+        <div><dt>Place names</dt><dd>OpenStreetMap Nominatim, cached in D1 by roughly 11 m grid cell and by normalized address.</dd></div>
+        <div><dt>Sign-in</dt><dd>Passphrase hashed with PBKDF2-SHA256 (100,000 iterations). OAuth 2.1 with PKCE <code>S256</code> and single-use codes.</dd></div>
+        <div><dt>Webhooks</dt><dd>Signed with Standard Webhooks HMAC-SHA256. Private and loopback targets are blocked, and redirects are rejected.</dd></div>
+      </dl>
+    </details>
+  </div>
+</section>
+
 <section id="setup" aria-labelledby="setup-title">
   <div class="wrap">
     <div class="sec-head">
-      <h2 id="setup-title">Set up Whereabouts</h2>
-      <p class="sec-intro">You need a free Cloudflare account (no credit card), your phone, and ChatGPT with Dot.</p>
+      <h2 id="setup-title">Set it up in three steps</h2>
+      <p class="sec-intro">You need a free Cloudflare account, your phone, and ChatGPT.</p>
     </div>
 
     <ol class="steps">
-      <li class="step" id="step-1">
-        <div class="step-head"><h3>Create your private copy</h3></div>
+      <li class="step">
+        <div class="step-head"><h3>Deploy to Cloudflare</h3></div>
         <div class="step-body">
-          <p>Click <strong>Deploy to Cloudflare</strong>. Cloudflare creates your own private server on its free plan.</p>
-          <p>When it finishes, open your new <code>*.workers.dev</code> link and set a passphrase (8+ characters).</p>
-          <div>
+          <p>One click makes your own copy of Whereabouts on a free Cloudflare account. No credit card needed.</p>
+          <div class="step-acts">
             <a class="btn" href="https://deploy.workers.cloudflare.com/?url=https://github.com/Jakobbarnwell/whereabouts">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19z"/></svg>
               Deploy to Cloudflare
             </a>
           </div>
-          <div class="mini" data-ui aria-hidden="true">
+          <div class="mini" aria-hidden="true">
             <div class="mini-head">
               <span class="mini-brand"><svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.4 7 11.5 7.3 11.8a1 1 0 0 0 1.4 0C13 21.5 20 15.4 20 10a8 8 0 0 0-8-8z"/></svg>Whereabouts</span>
               <span class="mini-tag">Example</span>
             </div>
-            <div class="mini-title">Set a passphrase</div>
-            <div class="mini-input">••••••••</div>
-            <span class="mini-btn">Initialize server</span>
+            <ul class="mini-list">
+              <li>Your own server</li>
+              <li>Your own database</li>
+              <li>Your Whereabouts page is ready</li>
+            </ul>
           </div>
         </div>
       </li>
 
-      <li class="step" id="step-2">
-        <div class="step-head"><h3>Pair your phone</h3></div>
+      <li class="step">
+        <div class="step-head"><h3>Connect your phone</h3></div>
         <div class="step-body">
-          <ol>
-            <li>Install the free <strong>Traccar Client</strong> app on your iPhone or Android.</li>
-            <li>Open your setup page on a computer or second screen, then tap the <strong>QR icon</strong> in Traccar Client on your phone to scan it. Setting up on this phone alone? Tap <strong>Copy URL</strong> on your setup page and paste it into <strong>Server URL</strong> in Traccar Client.</li>
-            <li>Turn <strong>Service status</strong> on and allow background location.</li>
-          </ol>
+          <p>Open your new Whereabouts page, choose a passphrase, then scan its QR code with the free Traccar Client app.</p>
+          <div class="step-acts">
+            <a class="btn quiet" href="https://apps.apple.com/app/traccar-client/id843156974">App Store</a>
+            <a class="btn quiet" href="https://play.google.com/store/apps/details?id=org.traccar.client">Google Play</a>
+          </div>
           <details>
-            <summary>Using another app?</summary>
+            <summary>Only have one phone, or using another app?</summary>
             <ul>
-              <li><strong>OwnTracks:</strong> switch to the OwnTracks tab on your setup page to scan its QR or download <code>.otrc</code>. On Android, first enable <em>Allow external configuration</em> in Advanced settings.</li>
-              <li><strong>Overland, iOS Shortcuts, Tasker:</strong> open <em>Manual HTTP settings</em> on your setup page.</li>
+              <li><strong>One phone:</strong> tap <strong>Copy URL</strong> on your Whereabouts page and paste it into <strong>Server URL</strong> in Traccar Client. Then turn <strong>Service status</strong> on and allow background location.</li>
+              <li><strong>OwnTracks:</strong> switch to the OwnTracks tab on your Whereabouts page to scan its QR code or download the settings file.</li>
+              <li><strong>Overland, iOS Shortcuts, Tasker:</strong> open <em>Manual HTTP settings</em> on your Whereabouts page.</li>
             </ul>
           </details>
-          <div class="mini" data-ui aria-hidden="true">
+          <div class="mini" aria-hidden="true">
             <div class="mini-head">
               <span class="mini-brand"><svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.4 7 11.5 7.3 11.8a1 1 0 0 0 1.4 0C13 21.5 20 15.4 20 10a8 8 0 0 0-8-8z"/></svg>Whereabouts</span>
-              <span class="mini-tag">Example from your setup page</span>
+              <span class="mini-tag">Example from your page</span>
             </div>
             <div class="mini-pair">
               <div class="mini-qr"><b></b><b></b><b></b><b class="o"></b><b></b><b></b><b></b><b></b><b class="o"></b><b></b><b></b><b class="o"></b><b class="o"></b><b></b><b></b><b></b><b></b><b class="o"></b><b></b><b class="o"></b><b></b><b class="o"></b><b class="o"></b><b></b><b class="o"></b><b></b><b></b><b class="o"></b><b></b><b></b><b></b><b class="o"></b><b class="o"></b><b></b><b></b><b></b><b class="o"></b><b></b><b></b><b class="o"></b><b></b><b class="o"></b><b></b><b></b><b></b><b class="o"></b><b></b><b class="o"></b><b></b></div>
-              <div class="mini-caption">Your own setup page generates a private QR code and a <strong>Copy URL</strong> button.</div>
+              <div class="mini-caption">Your page makes its own private QR code for Traccar Client.</div>
             </div>
           </div>
         </div>
       </li>
 
-      <li class="step" id="step-3">
-        <div class="step-head"><h3>Connect ChatGPT Dot</h3></div>
+      <li class="step">
+        <div class="step-head"><h3>Add it to your dot</h3></div>
         <div class="step-body">
-          <ol>
-            <li>On your setup page, open Step 2 and tap <strong>Copy URL</strong>.</li>
-            <li>Open <a href="https://chatgpt.com/plugins">chatgpt.com/plugins</a>, press <strong>+</strong>, then <strong>Add custom MCP server</strong>.</li>
-            <li>Paste the URL, choose <strong>OAuth</strong>, approve with your passphrase, and enable it for your Dot.</li>
-          </ol>
+          <p>In ChatGPT, open plugins, tap <strong>+</strong> and choose <strong>Add custom MCP server</strong>. Paste your page's address with <code>/mcp</code> on the end, then approve with your passphrase.</p>
+          <div class="step-acts">
+            <a class="btn quiet" href="https://chatgpt.com/plugins">Open ChatGPT plugins</a>
+          </div>
           <details>
-            <summary>No OAuth option? Use the secret URL instead</summary>
-            <p>Expand <em>Alternative: Secret URL</em> on your setup page, copy that link, paste it into ChatGPT, and pick <strong>No authentication</strong>.</p>
-            <p>Treat the secret URL like a password. You can rotate it anytime on your setup page to revoke access.</p>
+            <summary>No sign-in option? Use the secret link instead</summary>
+            <p>Open <em>Alternative: Secret URL</em> on your Whereabouts page, copy that link, paste it into ChatGPT, and pick <strong>No authentication</strong>.</p>
+            <p>Treat the secret link like a password. You can change it any time on your Whereabouts page to cut off access.</p>
           </details>
-          <div class="mini" data-ui aria-hidden="true">
+          <div class="mini" aria-hidden="true">
             <div class="mini-head">
               <span class="mini-brand"><svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.4 7 11.5 7.3 11.8a1 1 0 0 0 1.4 0C13 21.5 20 15.4 20 10a8 8 0 0 0-8-8z"/></svg>Whereabouts</span>
-              <span class="mini-tag">Example from your setup page</span>
+              <span class="mini-tag">Example from your page</span>
             </div>
             <div class="mini-copy-demo">
-              <code>https://your-worker.workers.dev/mcp</code>
+              <code>https://your-whereabouts.workers.dev/mcp</code>
               <span>Copy URL</span>
             </div>
           </div>
         </div>
       </li>
-
-      <li class="step" id="step-4">
-        <div class="step-head"><h3>Send Dot one message</h3></div>
-        <div class="step-body">
-          <p>Send this to your Dot so it listens quietly in the background and only speaks up when something actually matters.</p>
-          <div class="prompt rec">
-            <div class="prompt-top"><strong>Recommended: Silent background awareness</strong><button type="button" class="copy-btn" data-copy="p-silent">Copy</button></div>
-            <p id="p-silent">Subscribe to location.visit on Whereabouts. Treat arrivals and departures as silent background context — update your notes and stay quiet unless something genuinely needs my attention (a new country, a delivery while I'm out, or a flight/appointment I'm running late for).</p>
-          </div>
-          <details>
-            <summary>More examples (travel briefings and nearby errands)</summary>
-            <div class="more-prompts">
-              <div class="prompt">
-                <div class="prompt-top"><strong>Touchdown briefing (new country)</strong><button type="button" class="copy-btn quiet" data-copy="p-travel">Copy</button></div>
-                <p id="p-travel">Subscribe to location.visit with country_only: true on Whereabouts. Whenever I land in a new country, check my email and calendar and send my hotel address in local script, fastest airport route, and eSIM/roaming status.</p>
-              </div>
-              <div class="prompt">
-                <div class="prompt-top"><strong>Walking parcel / errand trigger</strong><button type="button" class="copy-btn quiet" data-copy="p-errand">Copy</button></div>
-                <p id="p-errand">Subscribe to location.geofence on Whereabouts for 42 Rue Oberkampf, Paris (on: enter, radius_m: 300). Remind me to pick up my parcel with code 849201 when I walk nearby, then unsubscribe.</p>
-              </div>
-            </div>
-          </details>
-          <p class="step-note">Anything Dot is watching appears on your setup page with a <strong>Stop</strong> button.</p>
-        </div>
-      </li>
     </ol>
+    <p class="then">That's it. Your dot now knows where you are.</p>
   </div>
 </section>
 
-<section id="examples" aria-labelledby="examples-title">
-  <div class="wrap">
-    <div class="sec-head">
-      <h2 id="examples-title">What Dot does with it</h2>
-      <p class="sec-intro">Most of the time, Dot stays quiet and just keeps your whereabouts in mind.</p>
-    </div>
-    <div class="moments">
-      <article class="moment">
-        <h3>Quiet on normal days</h3>
-        <p>You sit down at a café and stay a while.</p>
-        <div class="dot-card" data-ui>
-          <div class="dot-from"><span class="dot-avatar" aria-hidden="true"></span>Dot · no message sent</div>
-          <p class="dot-msg silent">Noted you're in Montmartre. Nothing here needs you.</p>
-        </div>
-      </article>
-      <article class="moment">
-        <h3>Reminders at the right place</h3>
-        <p>You walk past the shop holding your parcel.</p>
-        <div class="dot-card" data-ui>
-          <div class="dot-from"><span class="dot-avatar" aria-hidden="true"></span>Dot</div>
-          <p class="dot-msg">You're two minutes from 42 Rue Oberkampf. Your parcel is waiting: pickup code 849201.</p>
-        </div>
-      </article>
-      <article class="moment">
-        <h3>Helpful when you land</h3>
-        <p>You step off a plane in Tokyo.</p>
-        <div class="dot-card" data-ui>
-          <div class="dot-from"><span class="dot-avatar" aria-hidden="true"></span>Dot</div>
-          <p class="dot-msg">Welcome to Japan. Your hotel address in Japanese is in your notes, and your eSIM is ready to switch on.</p>
-        </div>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section id="privacy" aria-labelledby="privacy-title">
-  <div class="wrap">
-    <div class="privacy-grid">
-      <div class="sec-head">
-        <h2 id="privacy-title">Your location stays yours</h2>
-        <p class="sec-intro">Hosted in your own free Cloudflare account with no Whereabouts backend — only uncached place-name lookups send coordinates (or geofence addresses) to OpenStreetMap (Nominatim) and cache results on your server.</p>
-      </div>
-      <div>
-        <div class="privacy-panel">
-          <div class="privacy-row">
-            <h3>Runs in your own account</h3>
-            <p>Your phone sends updates straight to your Cloudflare Worker and D1 database. There is no third-party Whereabouts server holding your history.</p>
-          </div>
-          <div class="privacy-row">
-            <h3>You hold the off switch</h3>
-            <p>Switch between Normal, City only, and Paused anytime on your setup page, inspect what Dot sees, or tap Stop on any active alert.</p>
-          </div>
-          <div class="privacy-row">
-            <h3>30-day memory &amp; cached map lookups</h3>
-            <p>Raw location pings auto-delete after 30 days. Turning coordinates into street and city names sends uncached ~11 m cells to OpenStreetMap Nominatim and caches them on your server so stationary stays inside a cached cell make no external calls.</p>
-          </div>
-        </div>
-
-        <details class="dev">
-          <summary>For developers: technical and security details</summary>
-          <dl>
-            <div><dt>What Dot can do</dt><dd>1 read-only MCP tool (<code>user_location</code>) and 0 write tools. Raw coordinates are omitted unless Dot passes <code>include_coordinates: true</code> in Normal mode.</dd></div>
-            <div><dt>Silent events</dt><dd>2 MCP Events: <code>location.visit</code> (10-minute settle, immediate country change, &gt;200 m departure) and <code>location.geofence</code> (address, enter or leave, radius &ge;150 m, deleted on unsubscribe).</dd></div>
-            <div><dt>Where it runs</dt><dd>Cloudflare Worker + D1 SQLite database + 5-minute Cron Trigger on the free tier. Raw pings prune after 30 days.</dd></div>
-            <div><dt>Place names</dt><dd>OpenStreetMap Nominatim, cached in D1 by ~11 m grid cell and by normalized address.</dd></div>
-            <div><dt>Sign-in</dt><dd>Passphrase hashed with PBKDF2-SHA256 (100,000 iterations). OAuth 2.1 with PKCE <code>S256</code> and single-use codes.</dd></div>
-            <div><dt>Webhooks</dt><dd>Signed with Standard Webhooks HMAC-SHA256. Private and loopback targets are blocked, and redirects are rejected.</dd></div>
-          </dl>
-        </details>
-      </div>
+<section id="questions" aria-labelledby="faq-title">
+  <div class="wrap faq-grid">
+    <h2 id="faq-title">Questions</h2>
+    <div class="faq">
+      <details name="faq">
+        <summary>What does your dot see?</summary>
+        <p>Your street, neighbourhood, city, country and local time, plus how long you've been there. Exact coordinates are left out unless your dot specifically asks for them, and only in Normal mode.</p>
+      </details>
+      <details name="faq">
+        <summary>Will your dot message me every time I move?</summary>
+        <p>No. Your dot only hears about a place once you've stayed more than 10 minutes, or right away when you land in a new country. Most moves pass quietly.</p>
+      </details>
+      <details name="faq">
+        <summary>Who else can see where I am?</summary>
+        <p>Nobody. Your location lives in your own Cloudflare account, and the makers of Whereabouts never receive it. Street names come from OpenStreetMap, and each lookup is saved so the same place is never asked twice.</p>
+      </details>
+      <details name="faq">
+        <summary>Can I pause it or share less?</summary>
+        <p>Yes, any time, on your Whereabouts page. Choose Normal, City only (your dot sees just your city and country) or Paused. One tap on Stop also cancels every place reminder your dot has set.</p>
+      </details>
+      <details name="faq">
+        <summary>How long is my location kept?</summary>
+        <p>30 days. Older location points are deleted automatically.</p>
+      </details>
+      <details name="faq">
+        <summary>What does it cost?</summary>
+        <p>Nothing. It runs on Cloudflare's free plan, and Traccar Client is free on iPhone and Android.</p>
+      </details>
+      <details name="faq">
+        <summary>Will it drain my battery?</summary>
+        <p>Traccar Client is made for all-day use, and you can set how often it reports. Reporting less often saves battery.</p>
+      </details>
+      <details name="faq">
+        <summary>Which phones does it work on?</summary>
+        <p>iPhone and Android. Traccar Client is the easiest; OwnTracks, Overland, iOS Shortcuts and Tasker work too.</p>
+      </details>
+      <details name="faq">
+        <summary>Is it really open source?</summary>
+        <p>Yes. Every line is on GitHub under the MIT license, so anyone can check what it does with your location.</p>
+      </details>
     </div>
   </div>
 </section>
@@ -521,109 +676,18 @@ footer { padding: 48px 0 28px; margin-top: 24px; border-top: 1px solid var(--lin
 
 <footer>
   <div class="wrap foot">
-    <span>Whereabouts · quiet live location for ChatGPT Dot</span>
+    <span>Whereabouts. MIT license. Map data © OpenStreetMap contributors, ODbL.</span>
     <nav aria-label="Footer">
-      <a href="#setup">Setup</a>
       <a href="#examples">Examples</a>
-      <a href="#privacy">Privacy</a>
+      <a href="#how">How it works</a>
+      <a href="#setup">Setup</a>
+      <a href="#questions">Questions</a>
       <a href="https://github.com/Jakobbarnwell/whereabouts">GitHub</a>
-      <a href="https://github.com/Jakobbarnwell/whereabouts/blob/main/LICENSE">MIT License</a>
+      <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
     </nav>
   </div>
 </footer>
 
-<script>
-(function () {
-  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var modes = {
-    normal: { status: "Example · Normal", off: false, place: "Montmartre, Paris", street: "Rue des Abbesses", facts: ["Here for 18 min", "Local time 14:32"], note: "Exact GPS coordinates stay hidden unless Dot asks for them." },
-    city: { status: "Example · City only", off: false, place: "Paris, France", street: "", facts: ["Local time 14:32"], note: "Street, neighborhood, and nearby reminders are hidden." },
-    paused: { status: "Example · Paused", off: true, place: "Paused", street: "", facts: [], note: "Dot sees nothing until you unpause." }
-  };
-
-  var seen = document.getElementById("seen");
-  var els = {
-    dot: document.getElementById("seen-dot"),
-    status: document.getElementById("seen-status"),
-    place: document.getElementById("seen-place"),
-    street: document.getElementById("seen-street"),
-    facts: document.getElementById("seen-facts"),
-    note: document.getElementById("seen-note")
-  };
-  var modeButtons = document.querySelectorAll("[data-mode]");
-
-  function render(m) {
-    els.status.textContent = m.status;
-    els.dot.className = m.off ? "off" : "";
-    els.place.textContent = m.place;
-    els.street.textContent = m.street;
-    els.facts.textContent = "";
-    m.facts.forEach(function (f) {
-      var s = document.createElement("span");
-      s.textContent = f;
-      els.facts.appendChild(s);
-    });
-    els.note.textContent = m.note;
-  }
-
-  function setMode(mode, instant) {
-    modeButtons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === mode)); });
-    if (instant || reduce) { render(modes[mode]); return; }
-    seen.classList.add("out");
-    clearTimeout(seen._t);
-    seen._t = setTimeout(function () { render(modes[mode]); seen.classList.remove("out"); }, 140);
-  }
-
-  modeButtons.forEach(function (b) {
-    b.addEventListener("click", function () { setMode(b.getAttribute("data-mode")); });
-  });
-  setMode("normal", true);
-
-  function fallbackCopy(text) {
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    var ok = false;
-    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-    document.body.removeChild(ta);
-    return ok;
-  }
-
-  function flash(btn, ok) {
-    var label = btn.getAttribute("data-label") || btn.textContent;
-    btn.setAttribute("data-label", label);
-    btn.textContent = ok ? "Copied" : "Press Ctrl+C";
-    btn.classList.toggle("done", ok);
-    clearTimeout(btn._t);
-    btn._t = setTimeout(function () { btn.textContent = label; btn.classList.remove("done"); }, 1600);
-  }
-
-  document.querySelectorAll("[data-copy]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var src = document.getElementById(btn.getAttribute("data-copy"));
-      var text = src.textContent.trim();
-      var done = function (ok) {
-        if (!ok) {
-          var r = document.createRange();
-          r.selectNodeContents(src);
-          var sel = window.getSelection();
-          sel.removeAllRanges();
-          sel.addRange(r);
-        }
-        flash(btn, ok);
-      };
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
-      } else {
-        done(fallbackCopy(text));
-      }
-    });
-  });
-})();
-</script>
+<script src="assets/demo.js" defer></script>
 </body>
 </html>

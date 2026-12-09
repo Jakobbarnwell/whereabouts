@@ -150,8 +150,9 @@
 
   var TL = {
     pin: 0.7,
-    ring: [1.06, 1.16],
-    walk1: [1.18, 1.58],
+    mail: [1.0, 1.1],
+    ring: [1.12, 1.24],
+    walk1: [1.28, 1.64],
     ask: 2.0,
     route: [2.02, 2.18],
     cafe: 2.16,
@@ -166,7 +167,7 @@
   };
   TL.fire = TL.walk1[0] + (TL.walk1[1] - TL.walk1[0]) * shopPath.enter(P.shop, RING) / shopPath.len;
   TL.dry = [TL.fire + 0.1, TL.fire + 0.24];
-  TL.said = { set: 1.03, fire: TL.fire + 0.015, cafe: TL.cafe, dwell: TL.dwell[1], land: TL.land[0] + 0.02 };
+  TL.said = { mail: TL.mail[0], set: 1.19, fire: TL.fire + 0.015, cafe: TL.cafe, dwell: TL.dwell[1], land: TL.land[0] + 0.02 };
 
   function snap(t) {
     if (t < 0.75) return 0;
@@ -828,7 +829,7 @@
         if (a > 0.004) points.push({ p: p, size: 13, color: DEEP, border: 0.62, hollow: true, alpha: a * 0.9 });
       }
       var near = 1 - smooth(8e3, 30e3, w);
-      marker(P.shop, window01(t, 1.02, 2.75, 0.04) * near);
+      marker(P.shop, window01(t, TL.ring[0] - 0.02, 2.75, 0.04) * near);
       marker(P.cafe, window01(t, TL.route[0] + 0.06, 3.72, 0.05) * near);
       marker(P.work, window01(t, 2.78, 4.1, 0.05) * near);
       marker(P.hotel, window01(t, TL.train[0], 9, 0.05) * (1 - smooth(40e3, 120e3, w)));

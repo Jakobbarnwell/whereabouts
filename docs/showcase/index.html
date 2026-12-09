@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Whereabouts: let Dot know where you are</title>
-<meta name="description" content="Whereabouts tells ChatGPT Dot where you are, so it can help at the right moment. Free, open-source and private.">
+<title>Whereabouts: let your dot know where you are</title>
+<meta name="description" content="Whereabouts tells your ChatGPT dot where you are, so it can help at the right moment. Free, open-source, and self-hosted.">
 <meta name="theme-color" content="#f3f1ea">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Whereabouts: let Dot know where you are">
-<meta property="og:description" content="Free, open-source and private.">
+<meta property="og:title" content="Whereabouts: let your dot know where you are">
+<meta property="og:description" content="Free, open-source, and self-hosted.">
 <meta property="og:url" content="https://jakobbarnwell.github.io/whereabouts/showcase/">
 <meta property="og:image" content="https://jakobbarnwell.github.io/whereabouts/showcase/assets/media/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -23,6 +23,7 @@
 @font-face { font-family: Roundo; src: url("assets/fonts/roundo-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
 
 :root {
+  --dot: #bac1d3;
   --paper: #f3f1ea;
   --paper-rgb: 243, 241, 234;
   --ink: #1d2a31;
@@ -132,6 +133,7 @@ main { position: relative; z-index: 3; }
   padding: 96px var(--m) 72px;
 }
 .hero-in { width: calc(var(--col) - var(--m)); max-width: 560px; }
+.live .hero { -webkit-mask-image: linear-gradient(to bottom, transparent var(--cut, -99px), #000 calc(var(--cut, -99px) + 44px)); mask-image: linear-gradient(to bottom, transparent var(--cut, -99px), #000 calc(var(--cut, -99px) + 44px)); }
 .mark { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; color: var(--deep); margin-bottom: 28px; }
 .mark i { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, var(--paper) 0 26%, var(--deep) 29%); }
 h1 {
@@ -195,29 +197,23 @@ h1 {
   backdrop-filter: blur(18px) saturate(1.4);
 }
 .say.dot b { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--deep); margin-bottom: 4px; }
-.say.dot b::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--ink); }
+.say.dot b::before { content: ""; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle, transparent 0 38%, var(--dot) 41%); }
 .fx-only { display: none; }
-.lnk { display: block; }
-.lnk small { display: block; font-size: 0.8em; opacity: 0.72; margin-bottom: 1px; }
-.lnk span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+h1 .dw { white-space: nowrap; }
+.say.mail { color: var(--ink); background: #fbfaf5; border-radius: 16px; box-shadow: 0 0 0 1px rgba(29, 42, 49, 0.07), 0 14px 30px -18px rgba(34, 73, 90, 0.5); }
+.mh { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 3px; }
+.mh svg { width: 15px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.ms { display: block; font-weight: 500; }
+.ml { display: block; margin-top: 3px; color: var(--deep); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 
-.dotpill { position: fixed; left: 0; top: 0; z-index: 10; display: none; font-weight: 500; line-height: normal; white-space: nowrap; color: var(--ink); pointer-events: none; will-change: transform; --e: 1; }
+.dotpill { position: fixed; left: 0; top: 0; z-index: 10; display: none; font-weight: 500; line-height: normal; white-space: nowrap; color: var(--ink); pointer-events: none; will-change: transform; opacity: calc(1 - var(--rest)); --e: 1; --ic: 56px; }
 .live .dotpill { display: block; visibility: hidden; }
 .live .dotpill.on { visibility: visible; }
-.dotpill .lb { position: relative; display: block; }
-.dotpill .bg {
-  position: absolute;
-  inset: calc(var(--e) * -12px) calc(var(--e) * -17px) calc(var(--e) * -12px) calc(var(--e) * -39px);
-  border-radius: 999px;
-  background: rgba(253, 252, 248, 0.6);
-  box-shadow: 0 0 0 1px rgba(29, 42, 49, 0.08), 0 8px 24px -14px rgba(29, 42, 49, 0.35);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  backdrop-filter: blur(14px) saturate(1.3);
-  opacity: var(--e);
-}
-.dotpill i { position: absolute; top: 50%; left: calc(var(--e) * -26px); width: calc(var(--e) * 16px); height: calc(var(--e) * 16px); margin-top: calc(var(--e) * -8px); border-radius: 50%; background: var(--ink); }
-.dotpill i::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1.5px solid var(--ink); opacity: 0; }
-.dotpill.speak i::after { animation: speak 1.1s var(--ease); }
+.dotpill .lb { position: relative; display: block; text-shadow: 0 0 calc(var(--e) * 10px) rgba(var(--paper-rgb), 0.95), 0 0 calc(var(--e) * 3px) rgba(var(--paper-rgb), 0.95); }
+.dotpill .ic { position: absolute; left: 50%; bottom: calc(100% + var(--e) * 5px); width: calc(var(--e) * var(--ic)); height: calc(var(--e) * var(--ic)); margin-left: calc(var(--e) * var(--ic) / -2); color: var(--dot); filter: drop-shadow(0 6px 12px rgba(29, 42, 49, 0.18)); }
+.dotpill .ic svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+.dotpill .ic::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--dot); opacity: 0; }
+.dotpill.speak .ic::after { animation: speak 1.1s var(--ease); }
 .docking h1 .dw { visibility: hidden; }
 @keyframes speak { 0% { transform: scale(0.7); opacity: 0.7; } 100% { transform: scale(2.4); opacity: 0; } }
 
@@ -243,11 +239,44 @@ h1 {
 .fx.you .fx-b { color: #f5f3eb; background: var(--deep); box-shadow: 0 14px 30px -16px rgba(34, 73, 90, 0.9); }
 .fx.up .fx-b::after { bottom: -5px; }
 .fx.down .fx-b::after { top: -5px; }
-.fx.dot { left: max(var(--m), env(safe-area-inset-left)); top: calc(max(16px, env(safe-area-inset-top)) + 56px); }
-.fx.dot .fx-b { color: var(--ink); background: #fbfaf5; box-shadow: 0 0 0 1px rgba(29, 42, 49, 0.06), 0 18px 36px -18px rgba(34, 73, 90, 0.5); transform-origin: 20px -10px; }
-.fx.dot .fx-b::after { top: -5px; --tx: 21px; box-shadow: -1px -1px 0 0 rgba(29, 42, 49, 0.05); }
-.js .talk .say.dot { opacity: 0; transform: translateY(12px) scale(0.97); filter: blur(5px); transition: opacity 0.45s var(--ease), transform 0.55s var(--ease), filter 0.45s var(--ease); }
-.js .talk .say.dot.on { opacity: 1; transform: none; filter: none; }
+.fx.dot, .fx.mail { left: 0; right: 0; top: calc(max(16px, env(safe-area-inset-top)) + 98px); display: flex; justify-content: center; }
+.fx.dot .fx-b, .fx.mail .fx-b { color: var(--ink); background: #fbfaf5; box-shadow: 0 0 0 1px rgba(29, 42, 49, 0.06), 0 18px 36px -18px rgba(34, 73, 90, 0.5); transform-origin: 50% -10px; }
+.fx.dot .fx-b::after { top: -5px; --tx: 50%; box-shadow: -1px -1px 0 0 rgba(29, 42, 49, 0.05); }
+.fx.mail .fx-b { border-radius: 16px; }
+.fx.mail .fx-b::after { display: none; }
+.fx.mail.gone .fx-b { opacity: 0; transform: translateY(-74px) scale(0.1); filter: blur(1px); transition: transform 0.6s var(--ease), opacity 0.35s ease 0.25s, filter 0.3s ease; }
+.js .talk .say.dot, .js .talk .say.mail { opacity: 0; transform: translateY(12px) scale(0.97); filter: blur(5px); transition: opacity 0.45s var(--ease), transform 0.55s var(--ease), filter 0.45s var(--ease); }
+.js .talk .say.dot.on, .js .talk .say.mail.on { opacity: 1; transform: none; filter: none; }
+
+.cue {
+  position: fixed;
+  z-index: 9;
+  left: 50%;
+  bottom: max(26px, env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-left: -24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--deep);
+  background: rgba(253, 252, 248, 0.74);
+  box-shadow: 0 0 0 1px rgba(29, 42, 49, 0.08), 0 10px 26px -14px rgba(29, 42, 49, 0.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 0.5s ease, transform 0.6s var(--ease), background 0.2s ease;
+}
+html:not(.js) .cue { display: none; }
+.cue.on, .cue:focus-visible { opacity: 1; transform: none; pointer-events: auto; }
+.cue:hover { background: rgba(253, 252, 248, 0.96); }
+.cue svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; animation: nudge 2.2s var(--ease) infinite; }
+@keyframes nudge { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
 
 .rest { position: relative; }
 .sec { padding: clamp(96px, 16vh, 170px) var(--m); }
@@ -259,6 +288,10 @@ h1 {
 .ways h3 { display: flex; align-items: baseline; gap: 20px; font-size: clamp(24px, 2.3vw, 34px); line-height: 1.14; font-weight: 500; letter-spacing: -0.022em; text-wrap: balance; }
 .ways h3::before { content: counter(w); flex: none; min-width: 0.9em; font-size: 0.7em; color: var(--deep); font-variant-numeric: tabular-nums; }
 .ex { display: grid; gap: 10px; max-width: 30em; }
+.facts { margin-top: 64px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 3vw, 48px); }
+.facts li { padding-top: 22px; border-top: 2px solid var(--deep); }
+.facts h3 { font-size: clamp(24px, 2.3vw, 34px); line-height: 1.14; font-weight: 500; letter-spacing: -0.022em; color: var(--deep); }
+.facts p { margin-top: 10px; font-size: 18px; max-width: 24em; text-wrap: pretty; }
 .more {
   margin-top: 40px;
   display: inline-flex;
@@ -393,18 +426,16 @@ html:not(.js) .more { display: none; }
   :root { --col: 100vw; }
   body { font-size: 17px; }
   .veil::before { background: linear-gradient(0deg, rgba(var(--paper-rgb), 0.97) 0, rgba(var(--paper-rgb), 0.9) 38%, rgba(var(--paper-rgb), 0) 58%); }
-  .hero { align-items: flex-end; padding: 96px var(--m) 28px; }
+  .hero { align-items: flex-end; padding: 96px var(--m) 90px; }
   .hero-in { width: 100%; max-width: 560px; }
   .mark { margin-bottom: 16px; font-size: 17px; }
   h1 { font-size: clamp(40px, 11.4vw, 64px); }
   .sub { margin-top: 14px; font-size: 19px; }
   .hero .btn { margin-top: 24px; }
-  .dotpill .bg { inset: calc(var(--e) * -10.5px) calc(var(--e) * -15px) calc(var(--e) * -10.5px) calc(var(--e) * -35px); }
-  .dotpill i { left: calc(var(--e) * -23px); width: calc(var(--e) * 14px); height: calc(var(--e) * 14px); margin-top: calc(var(--e) * -7px); }
-  .fx.dot { top: calc(max(16px, env(safe-area-inset-top)) + 50px); }
-  .fx.dot .fx-b::after { --tx: 19px; }
-  .fx.dot .fx-b { transform-origin: 19px -10px; }
-  .pin { align-items: flex-end; padding: 80px var(--m) 28px; }
+  .dotpill { --ic: 46px; }
+  .fx.dot, .fx.mail { top: calc(max(16px, env(safe-area-inset-top)) + 84px); }
+  .cue { bottom: max(20px, env(safe-area-inset-bottom)); width: 46px; height: 46px; margin-left: -23px; }
+  .pin { align-items: flex-end; padding: 80px var(--m) 90px; }
   .card { width: 100%; }
   .card h2 { font-size: clamp(30px, 8.4vw, 44px); }
   .card > p { margin-top: 10px; font-size: 16px; }
@@ -412,7 +443,11 @@ html:not(.js) .more { display: none; }
   .say { font-size: 15px; padding: 10px 14px 11px; border-radius: 18px; }
   .say.dot b { font-size: 12px; margin-bottom: 2px; }
   .gh { height: 38px; font-size: 14px; padding: 0 14px 0 11px; }
-  .flow, .steps, .ways li { grid-template-columns: 1fr; }
+  .flow, .steps, .ways li, .facts { grid-template-columns: 1fr; }
+  .facts { margin-top: 44px; gap: 30px; }
+  .facts li { padding-top: 16px; }
+  .facts h3 { font-size: 23px; }
+  .facts p { font-size: 17px; }
   .ways { margin-top: 36px; }
   .ways li { padding: 28px 0; }
   .ways h3 { gap: 14px; font-size: 23px; }
@@ -432,7 +467,7 @@ html:not(.js) .more { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; transition-delay: 0s !important; }
-  .js .talk .say.dot { transform: none; filter: none; }
+  .js .talk .say.dot, .js .talk .say.mail { transform: none; filter: none; }
 }
 </style>
 <script>document.documentElement.classList.add("js");</script>
@@ -464,24 +499,25 @@ html:not(.js) .more { display: none; }
   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
   GitHub
 </a>
-<div class="dotpill" aria-hidden="true"><span class="bg"></span><i></i><span class="lb">Dot</span></div>
+<div class="dotpill" aria-hidden="true"><i class="ic"><svg viewBox="0 0 80 80"><path fill-rule="evenodd" d="M40 0a40 40 0 1 1 0 80a40 40 0 1 1 0-80zm0 24.16a15.84 15.84 0 1 0 0 31.68a15.84 15.84 0 1 0 0-31.68z"/></svg></i><span class="lb">your dot</span></div>
 <div class="talkfx" id="talkfx" aria-hidden="true"></div>
+<button class="cue" type="button" aria-label="Keep scrolling"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v12M4.5 10.5 10 16l5.5-5.5"/></svg></button>
 
 <main>
   <header class="hero" id="top">
     <div class="hero-in">
       <p class="mark"><i></i>Whereabouts</p>
-      <h1>Let your <span class="dw">Dot</span> know where you are</h1>
-      <p class="sub">Free, open-source and private.</p>
+      <h1>Let <span class="dw">your dot</span> know where you are</h1>
+      <p class="sub">Free, open-source, and self-hosted.</p>
       <a class="btn" href="#install">Set it up</a>
-      <p class="say dot fx-only" data-fx="hero"><b>Dot</b>You're on Rue du Général Blaise in Paris.</p>
+      <p class="say dot fx-only" data-fx="hero"><b>Your dot</b>Hey, looks like you're on Rue du Général Blaise.</p>
     </div>
   </header>
 
   <section class="prime">
     <div class="pin">
       <div class="card">
-        <p class="big">Letting Dot know where you are can make it much more useful.</p>
+        <p class="big">Letting your dot know where you are can make it much more useful.</p>
       </div>
     </div>
   </section>
@@ -490,11 +526,11 @@ html:not(.js) .more { display: none; }
     <div class="pin">
       <div class="card">
         <h2 id="c1">Remember the parcel</h2>
-        <p>Share a tracking link. Dot sets an area around the pickup shop and speaks up when you walk in. Then the reminder removes itself.</p>
+        <p>When a tracking email arrives, your dot sets an area around the pickup shop and speaks up when you walk in. Then the reminder removes itself.</p>
         <div class="talk">
-          <p class="say you"><span class="lnk"><small>Tracking link</small><span>Your parcel is ready for pickup</span></span></p>
-          <p class="say dot" data-said="set"><b>Dot</b>It's waiting at a shop near home. I'll tell you when you're close.</p>
-          <p class="say dot" data-said="fire"><b>Dot</b>You're near the parcel shop. It's open until 7, so you can grab it now.</p>
+          <p class="say mail" data-said="mail"><span class="mh"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1.5 1.5h13v9h-13zM1.5 2l6.5 5 6.5-5"/></svg>New email</span><span class="ms">Your parcel is ready for pickup</span><span class="ml">Track your parcel</span></p>
+          <p class="say dot" data-said="set"><b>Your dot</b>Your parcel's ready! It's at a shop near home, I'll ping you when you're close.</p>
+          <p class="say dot" data-said="fire"><b>Your dot</b>Btw, you're right by the parcel shop. It's open till 7 if you want to grab it.</p>
         </div>
       </div>
     </div>
@@ -504,10 +540,10 @@ html:not(.js) .more { display: none; }
     <div class="pin">
       <div class="card">
         <h2 id="c2">Find something nearby</h2>
-        <p>Ask something where your location matters. Dot checks where you are before it answers.</p>
+        <p>Ask something where your location matters. Your dot checks where you are before it answers.</p>
         <div class="talk">
-          <p class="say you">Somewhere good for a coffee?</p>
-          <p class="say dot" data-said="cafe"><b>Dot</b>Café Charbon is a 6-minute walk up Rue Oberkampf.</p>
+          <p class="say you">Any good coffee around here?</p>
+          <p class="say dot" data-said="cafe"><b>Your dot</b>Try Café Charbon, it's 6 min up Rue Oberkampf.</p>
         </div>
       </div>
     </div>
@@ -517,9 +553,9 @@ html:not(.js) .more { display: none; }
     <div class="pin">
       <div class="card">
         <h2 id="c3">Arrive at work</h2>
-        <p>After staying in a location for more than 10 minutes, Dot gets an updated location.</p>
+        <p>After staying in a location for more than 10 minutes, your dot gets an updated location.</p>
         <div class="talk">
-          <p class="say dot" data-said="dwell"><b>Dot</b>You're at work. Your dentist at 2 is 25 minutes from here, so I'll nudge you at 1:30.</p>
+          <p class="say dot" data-said="dwell"><b>Your dot</b>Made it to work! Dentist's at 2 and it's 25 min away, so I'll nudge you at 1:30.</p>
         </div>
       </div>
     </div>
@@ -529,9 +565,9 @@ html:not(.js) .more { display: none; }
     <div class="pin">
       <div class="card">
         <h2 id="c4">Land somewhere new</h2>
-        <p>Arrive in another country and Dot knows straight away.</p>
+        <p>Arrive in another country and your dot knows straight away.</p>
         <div class="talk">
-          <p class="say dot" data-said="land"><b>Dot</b>Welcome to Tokyo. Your hotel in Shibuya is about 40 minutes by train.</p>
+          <p class="say dot" data-said="land"><b>Your dot</b>Welcome to Tokyo! Your hotel in Shibuya is about 40 min by train.</p>
         </div>
       </div>
     </div>
@@ -540,7 +576,7 @@ html:not(.js) .more { display: none; }
   <section class="ch" data-ch="5" aria-labelledby="c5">
     <div class="pin">
       <div class="card">
-        <h2 id="c5" class="wide-h">Dot knows where you are, and where you go.</h2>
+        <h2 id="c5">Your dot knows where you are, and where you go.</h2>
       </div>
     </div>
   </section>
@@ -548,29 +584,43 @@ html:not(.js) .more { display: none; }
   <div class="rest" id="rest">
     <section class="sec how" id="how" aria-labelledby="how-h">
       <h2 id="how-h">How it works</h2>
-      <p class="lead">Your Dot gets your location in three ways.</p>
+      <p class="lead">Your dot gets your location in three ways.</p>
       <ol class="ways">
         <li>
           <h3>You settle somewhere for more than 10 minutes</h3>
           <div class="ex">
-            <p class="say dot"><b>Dot</b>You're in Montmartre tonight. The last metro home leaves Abbesses at 00:41.</p>
+            <p class="say dot"><b>Your dot</b>Btw, last metro tonight from Abbesses is at 00:41.</p>
           </div>
         </li>
         <li>
           <h3>You ask something where your location matters</h3>
           <div class="ex">
-            <p class="say you">Will I need an umbrella?</p>
-            <p class="say dot"><b>Dot</b>Not today. It stays dry in Paris until tomorrow morning.</p>
+            <p class="say you">Do I need an umbrella today?</p>
+            <p class="say dot"><b>Your dot</b>Nope, it stays dry in Paris until tomorrow morning.</p>
           </div>
         </li>
         <li>
-          <h3>You enter or leave an area Dot is watching</h3>
+          <h3>You enter or leave an area your dot is watching</h3>
           <div class="ex">
-            <p class="say you">I need milk on the way home.</p>
-            <p class="say dot"><b>Dot</b>I'll remind you when you leave work.</p>
+            <p class="say you">Remind me to grab milk on the way home.</p>
+            <p class="say dot"><b>Your dot</b>Will do. I'll ping you when you leave work.</p>
           </div>
         </li>
       </ol>
+      <ul class="facts">
+        <li>
+          <h3>Free</h3>
+          <p>It runs on Cloudflare's free plan, and the phone app is free too. Nothing to subscribe to.</p>
+        </li>
+        <li>
+          <h3>Self-hosted</h3>
+          <p>It runs on your own Cloudflare account, so your location never passes through us or anyone else.</p>
+        </li>
+        <li>
+          <h3>Open source</h3>
+          <p>Whereabouts is just an open-source MCP server, a small connector between your phone and your dot. Every line is on GitHub.</p>
+        </li>
+      </ul>
       <button class="more" type="button" aria-expanded="false" aria-controls="flow">Learn more<i aria-hidden="true"></i></button>
       <div class="drawer" id="flow">
         <div>
@@ -589,8 +639,8 @@ html:not(.js) .more { display: none; }
             </li>
             <li>
               <span class="dot" aria-hidden="true"></span>
-              <h3>Your Dot</h3>
-              <p>Dot hears when you've settled somewhere new or landed in another country, and steps in when it can help.</p>
+              <h3>Your dot</h3>
+              <p>Your dot hears when you've settled somewhere new or landed in another country, and steps in when it can help.</p>
               <span class="chip">Settled on Rue Oberkampf for 10 minutes</span>
             </li>
           </ol>
@@ -612,24 +662,24 @@ html:not(.js) .more { display: none; }
           <div class="act"><a class="tl" href="https://apps.apple.com/app/traccar-client/id843156974">App Store</a><a class="tl" href="https://play.google.com/store/apps/details?id=org.traccar.client">Google Play</a></div>
         </li>
         <li>
-          <h3>Add it to Dot</h3>
+          <h3>Add it to your dot</h3>
           <p>In ChatGPT, open plugins, tap <b>+</b> and choose <b>Add custom MCP server</b>. Paste your page's address with <span class="code">/mcp</span> on the end, then approve with your passphrase.</p>
           <div class="act"><a class="tl" href="https://chatgpt.com/plugins">Open ChatGPT plugins</a></div>
         </li>
       </ol>
-      <p class="then">That's it. Next time a parcel is on its way, send Dot the tracking link.</p>
+      <p class="then">That's it. Your dot now knows where you are.</p>
     </section>
 
     <section class="sec faq-sec" id="questions" aria-labelledby="faq-h">
       <h2 id="faq-h">Questions</h2>
       <div class="faq">
         <details name="faq">
-          <summary>What does Dot see?</summary>
-          <p>Your street, neighbourhood, city, country and local time, plus how long you've been there. Exact coordinates are left out unless Dot specifically asks for them, and only in Normal mode.</p>
+          <summary>What does your dot see?</summary>
+          <p>Your street, neighbourhood, city, country and local time, plus how long you've been there. Exact coordinates are left out unless your dot specifically asks for them, and only in Normal mode.</p>
         </details>
         <details name="faq">
-          <summary>Will Dot message me every time I move?</summary>
-          <p>No. Dot only hears about a place once you've stayed more than 10 minutes, or right away when you land in a new country. Most moves pass quietly.</p>
+          <summary>Will your dot message me every time I move?</summary>
+          <p>No. Your dot only hears about a place once you've stayed more than 10 minutes, or right away when you land in a new country. Most moves pass quietly.</p>
         </details>
         <details name="faq">
           <summary>Who else can see where I am?</summary>
@@ -637,7 +687,7 @@ html:not(.js) .more { display: none; }
         </details>
         <details name="faq">
           <summary>Can I pause it or share less?</summary>
-          <p>Yes, any time, on your Whereabouts page. Choose Normal, City only (Dot sees just your city and country) or Paused. One tap on Stop also cancels every place reminder Dot has set.</p>
+          <p>Yes, any time, on your Whereabouts page. Choose Normal, City only (your dot sees just your city and country) or Paused. One tap on Stop also cancels every place reminder your dot has set.</p>
         </details>
         <details name="faq">
           <summary>How long is my location kept?</summary>
