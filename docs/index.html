@@ -221,13 +221,23 @@ h2 { font-size: var(--t-h2); line-height: 1.12; }
 .ex h3 { font-size: var(--t-h3); line-height: 1.25; }
 .demo-live .ex .demo:not(.still) { margin-top: auto; }
 .for-ex { margin-top: 16px; font-size: 19px; font-weight: 500; letter-spacing: -0.01em; color: var(--muted); }
-.pop-ready .w { display: inline-block; opacity: 0; }
-.pop-ready.popped .w { animation: word-pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i) * 65ms) both; }
+.pop-ready .w { display: inline-block; opacity: 0; will-change: transform, opacity; }
+.pop-ready .w:nth-child(even) { --r0: 6deg; --r1: -2deg; }
+.pop-ready.popped .w { animation: word-pop 680ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 65ms + 80ms) both; }
 .pop-ready + .for-ex { opacity: 0; }
-.pop-ready.popped + .for-ex { animation: rise-in 520ms var(--ease-out) calc(var(--pop-n) * 65ms + 280ms) both; }
-@keyframes word-pop { from { opacity: 0; transform: translateY(0.5em) scale(0.6) rotate(-4deg); } to { opacity: 1; transform: none; } }
-@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.closer { margin-top: 40px; font-size: var(--t-h2); font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; text-wrap: balance; }
+.pop-ready.popped + .for-ex { animation: for-ex-pop 560ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--pop-n) * 65ms + 240ms) both; }
+@keyframes word-pop {
+  0% { opacity: 0; transform: translateY(0.75em) scale(0.32) rotate(var(--r0, -6deg)); }
+  48% { opacity: 1; transform: translateY(-0.16em) scale(1.16) rotate(var(--r1, 2deg)); }
+  72% { opacity: 1; transform: translateY(0.06em) scale(0.94) rotate(-0.8deg); }
+  88% { opacity: 1; transform: translateY(-0.02em) scale(1.03) rotate(0.3deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes for-ex-pop {
+  0% { opacity: 0; transform: translateY(14px) scale(0.88); }
+  60% { opacity: 1; transform: translateY(-3px) scale(1.04); }
+  100% { opacity: 1; transform: none; }
+}
 
 .ways { margin-top: 28px; list-style: none; padding: 0; counter-reset: way; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .way { counter-increment: way; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 18px; }
@@ -293,10 +303,10 @@ h2 { font-size: var(--t-h2); line-height: 1.12; }
 .faq-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--gap); align-items: start; }
 .faq { border-top: 1px solid var(--line); }
 .faq details { border-bottom: 1px solid var(--line); }
-.faq summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; cursor: pointer; font-size: 16.5px; font-weight: 500; letter-spacing: -0.01em; }
+.faq summary { list-style: none; display: block; position: relative; padding: 16px 32px 16px 0; cursor: pointer; font-size: 16.5px; font-weight: 500; letter-spacing: -0.01em; }
 .faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 4px; border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: translateY(-3px) rotate(45deg); transition: transform 200ms var(--ease-out); }
-.faq details[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+.faq summary::after { content: ""; position: absolute; right: 4px; top: 50%; width: 9px; height: 9px; margin-top: -6px; border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: rotate(45deg); transition: transform 200ms var(--ease-out); }
+.faq details[open] summary::after { transform: translateY(3px) rotate(-135deg); }
 .faq summary:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
 .faq details p { padding: 0 40px 18px 0; color: var(--muted); max-width: 62ch; }
 
@@ -420,10 +430,6 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
         <figure class="demo" data-scene="hero">
           <div class="stage">
             <svg class="map" viewBox="140 120 680 460" aria-hidden="true"><use class="l-minor" href="assets/maps.svg#minor"/><use class="l-mid" href="assets/maps.svg#mid"/><use class="l-major" href="assets/maps.svg#major"/></svg>
-            <div class="head" aria-hidden="true"><i><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg></i><span data-agent-text="name">your dot</span></div>
-          </div>
-          <div class="talk">
-            <p class="say dot" data-k="hi"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Hey, looks like you're on Rue du Général Blaise.</p>
           </div>
         </figure>
         <p class="seen-facts"><span>Rue du Général Blaise</span><span>Paris, France</span><span>Local time 08:40</span></p>
@@ -478,7 +484,7 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
 
       <article class="ex">
         <div class="ex-copy">
-          <h3>Arrive at work</h3>
+          <h3>Location-appropriate reminders</h3>
         </div>
         <figure class="demo" data-scene="work">
           <div class="stage">
@@ -508,7 +514,6 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
         </figure>
       </article>
     </div>
-    <p class="closer"><span data-agent-text="Name">Your dot</span> knows where you are, and where you go.</p>
   </div>
 </section>
 
@@ -746,7 +751,7 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
   </div>
 </footer>
 
-<script src="assets/agent.js?v=3" defer></script>
-<script src="assets/demo.js?v=3" defer></script>
+<script src="assets/agent.js?v=4" defer></script>
+<script src="assets/demo.js?v=4" defer></script>
 </body>
 </html>

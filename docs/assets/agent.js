@@ -193,11 +193,13 @@
   if ("IntersectionObserver" in window) {
     var popper = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
-        if (!en.isIntersecting) return;
-        en.target.classList.add("popped");
-        popper.unobserve(en.target);
+        if (en.isIntersecting) {
+          en.target.classList.add("popped");
+        } else if (en.boundingClientRect.top > window.innerHeight * 0.85) {
+          en.target.classList.remove("popped");
+        }
       });
-    }, { rootMargin: "0px 0px -22% 0px", threshold: 1 });
+    }, { rootMargin: "-6% 0px -30% 0px", threshold: 0.75 });
     pops.forEach(function (el) { popper.observe(el); });
   } else {
     pops.forEach(function (el) { el.classList.add("popped"); });

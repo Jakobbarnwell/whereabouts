@@ -163,7 +163,7 @@
     land: [4.43, 4.48],
     train: [4.5, 4.62],
     hotel: [4.6, 4.69],
-    end: 6.2
+    end: 5.2
   };
   TL.fire = TL.walk1[0] + (TL.walk1[1] - TL.walk1[0]) * shopPath.enter(P.shop, RING) / shopPath.len;
   TL.dry = [TL.fire + 0.1, TL.fire + 0.24];
@@ -171,7 +171,7 @@
 
   function snap(t) {
     if (t < 0.75) return 0;
-    if (t >= 5.75) return TL.end;
+    if (t >= 4.75) return TL.end;
     return Math.floor(t + 0.25) + 0.69;
   }
 
@@ -867,7 +867,7 @@
       var you = youAt(t);
       if (live && t < TL.walk1[0] && age < 1.7) you = shopPath.at(30 * (1 - ease(sat(age / 1.7))));
       var youA = live ? sat((age - 0.2) / 0.8) : 1;
-      var youVis = youA * (1 - smooth(5.86, 5.98, t));
+      var youVis = youA * (1 - smooth(4.86, 4.98, t));
       var crowdK = 1 - smooth(3500, 6500, w);
       var cSize = S.wide ? 10.5 : 9.5;
       if (crowdK > 0.01) {

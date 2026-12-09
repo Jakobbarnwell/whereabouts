@@ -49,8 +49,6 @@
     bubbles.push(b);
     return b;
   }
-  var heroSay = document.querySelector("[data-fx=hero]");
-  var heroBubble = heroSay ? addBubble("dot", heroSay, -1, 0.5) : null;
   chapters.forEach(function (c, i) {
     var n = i + 1;
     var says = all(".say", c);
@@ -114,21 +112,6 @@
       b.h = b.inner.offsetHeight;
       b.at = "";
     });
-    var bw = heroBubble ? heroBubble.w / 2 + 16 : 0;
-    geo.heroEnd = 0;
-    all(".hero-in > *").forEach(function (el) {
-      var r = el.getBoundingClientRect();
-      if (el.tagName === "H1" || el.tagName === "P") {
-        var rg = document.createRange();
-        rg.selectNodeContents(el);
-        r = rg.getBoundingClientRect();
-      }
-      if (r.width && r.right > vw / 2 - bw && r.left < vw / 2 + bw) geo.heroEnd = Math.max(geo.heroEnd, r.bottom + y - geo.dock.bottom - 6);
-    });
-    var big = document.querySelector(".prime .big");
-    var bigR = big.getBoundingClientRect(), pinR = big.closest(".pin").getBoundingClientRect();
-    var popY = prime.top + y + bigR.bottom - pinR.top - geo.vh * 0.8;
-    if (heroBubble) heroBubble.to = Math.max(0.05, popY / Math.max(1, geo.ch[0].top));
     dockAt = "";
     dock();
   }
@@ -223,7 +206,7 @@
 
   var lastRest = -1;
   function setRest(t) {
-    var r = Math.round(sat((t - 5.72) / 0.26) * 100) / 100;
+    var r = Math.round(sat((t - 4.76) / 0.24) * 100) / 100;
     if (r !== lastRest) {
       lastRest = r;
       root.style.setProperty("--rest", r);
@@ -241,8 +224,8 @@
     shop: [[TL.ring[0], 2.74]],
     cafe: [[TL.route[0] + 0.06, 2.9]],
     work: [[2.8, 4.0]],
-    paris: [[3.88, 4.3], [4.94, 5.86]],
-    tokyo: [[4.12, 4.4], [4.94, 5.86]],
+    paris: [[3.88, 4.3]],
+    tokyo: [[4.12, 4.4]],
     haneda: [[4.42, 4.6]],
     hotel: [[TL.train[1] - 0.02, 4.8]],
     clock: [[TL.dwell[0] + 0.005, TL.dwell[1] + 0.06]]
@@ -326,7 +309,6 @@
         return;
       }
       var on = t >= b.from && t < b.to;
-      if (b === heroBubble) on = on && info.found >= 0.99 && docked >= 0.98 && (window.scrollY || 0) > geo.heroEnd;
       if (on !== b.on) {
         b.on = on;
         b.el.classList.toggle("on", on);
@@ -364,7 +346,8 @@
 
   function stillIndex(t) {
     if (t < 0.75) return 0;
-    return Math.min(5, Math.floor(t + 0.25));
+    if (t >= 4.75) return 5;
+    return Math.min(4, Math.floor(t + 0.25));
   }
   var stillOn = -1;
   function setStill(t) {
@@ -445,7 +428,7 @@
     var r = cue.getBoundingClientRect(), avoid = cueAvoid.concat(all(".fx.on .fx-b"));
     for (var i = 0; i < avoid.length; i++) {
       var a = avoid[i].getBoundingClientRect();
-      if (a.bottom > r.top - 22 && a.top < r.bottom + 12 && a.right > r.left - 12 && a.left < r.right + 12) return false;
+      if (a.bottom > r.top - 6 && a.top < r.bottom + 6 && a.right > r.left - 6 && a.left < r.right + 6) return false;
     }
     return true;
   }
@@ -477,13 +460,13 @@
       showCue(false);
       if (s !== null) window.scrollTo({ top: Math.round(s), behavior: reduced ? "auto" : "smooth" });
     });
-    armCue(reduced ? 300 : 700);
+    armCue(reduced ? 0 : 250);
   }
 
   function onScroll() {
     if (cue) {
       showCue(false);
-      armCue(reduced ? 400 : 1100);
+      armCue(reduced ? 200 : 500);
     }
     if (api) {
       api.setTarget(storyT());

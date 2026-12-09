@@ -62,7 +62,7 @@
     nearby: { ask: 0.5, ping: [1.6, 2.5], route: [2.4, 3.2], reply: 3.1, walk: [4.6, 7.4], end: 10 },
     work: { walk: [0.4, 3.4], dwell: [3.5, 6.0], reply: 6.1, end: 11 },
     travel: { fly: [0.6, 3.8], land: 3.8, reply: 4.2, end: 10 },
-    hero: { ping: [0.3, 1.3], hi: 1.2, end: 3 }
+    hero: { ping: [0.3, 1.3], end: 3 }
   };
   T.parcel.fire = T.parcel.walk[0] + (T.parcel.walk[1] - T.parcel.walk[0]) * enter / shop.len;
   T.parcel.dry = [T.parcel.fire + 2.8, T.parcel.fire + 3.6];
@@ -73,7 +73,7 @@
       layers: ["minor", "mid", "major"],
       still: 3,
       marks: [],
-      bubbles: { hi: [T.hero.hi, 99] },
+      bubbles: {},
       draw: function (S, t) {
         S.you(P.home, 1, true);
         S.ripple(0, P.home, span(t, T.hero.ping[0], T.hero.ping[1]), 170);
@@ -210,7 +210,7 @@
     var W = this.stage.clientWidth, H = this.stage.clientHeight;
     if (!W || !H) return;
     var b = this.sc.box, bw = b[2] - b[0], bh = b[3] - b[1];
-    var top = Math.min(H * 0.42, W < 420 ? 156 : 168), bottom = H * 0.07, side = W * 0.07;
+    var top = this.head ? Math.min(H * 0.42, W < 420 ? 156 : 168) : H * 0.07, bottom = H * 0.07, side = W * 0.07;
     var aw = W - 2 * side, ah = H - top - bottom;
     var s = Math.min(aw / bw, ah / bh);
     var cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
@@ -347,6 +347,7 @@
 
   Demo.prototype.speak = function () {
     var h = this.head;
+    if (!h) return;
     h.classList.remove("speak");
     void h.offsetWidth;
     h.classList.add("speak");
@@ -460,16 +461,16 @@
     cue.classList.toggle("on", v);
   }
   function check() {
-    show(window.scrollY < 40 && target.getBoundingClientRect().top > window.innerHeight * 0.6);
+    show(window.scrollY < 40 && target.getBoundingClientRect().top > window.innerHeight * 0.35);
   }
   function arm(ms) {
     clearTimeout(timer);
     timer = setTimeout(check, ms);
   }
-  arm(1600);
+  arm(300);
   window.addEventListener("scroll", function () {
     if (window.scrollY >= 40) { clearTimeout(timer); show(false); }
-    else arm(900);
+    else arm(400);
   }, { passive: true });
   window.addEventListener("resize", function () { arm(300); });
   cue.addEventListener("click", function () {
