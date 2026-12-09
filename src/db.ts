@@ -173,8 +173,15 @@ export async function ensureSchema(db: D1Database): Promise<void> {
       db.prepare(`ALTER TABLE event_subscriptions ADD COLUMN delivery_mode TEXT NOT NULL DEFAULT 'mcp_webhook'`),
     );
   }
-  if (migrations.length > 0) {
-    await db.batch(migrations);
+  for (const stmt of migrations) {
+    try {
+      await stmt.run();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/duplicate column name/i.test(msg)) {
+        throw err;
+      }
+    }
   }
 
   await db
@@ -191,7 +198,10 @@ export async function ensureSchema(db: D1Database): Promise<void> {
   schemaInitialized = true;
 }
 
-export async function getConfig(db: D1Database): Promise<AppConfig | null> {
+export async function getConfig(
+  db: D1Database,
+  encryptionKey?: string,
+): Promise<AppConfig | null> {
   await ensureSchema(db);
   const row = await db
     .prepare(
@@ -201,9 +211,10 @@ export async function getConfig(db: D1Database): Promise<AppConfig | null> {
     .first<Record<string, string | null>>();
   if (!row) return null;
   const sessionSecret = row.session_secret!;
+  const cipherSecret = encryptionKey || sessionSecret;
   const [pushWebhookUrl, pushWebhookKey] = await Promise.all([
-    row.push_webhook_url ? decryptSecret(sessionSecret, row.push_webhook_url) : Promise.resolve(null),
-    row.push_webhook_key ? decryptSecret(sessionSecret, row.push_webhook_key) : Promise.resolve(null),
+    row.push_webhook_url ? decryptSecret(cipherSecret, row.push_webhook_url) : Promise.resolve(null),
+    row.push_webhook_key ? decryptSecret(cipherSecret, row.push_webhook_key) : Promise.resolve(null),
   ]);
   return {
     passwordHash: row.password_hash!,
@@ -307,13 +318,13 @@ export async function rotateTokens(
 
 export async function savePushWebhook(
   db: D1Database,
-  sessionSecret: string,
+  cipherSecret: string,
   opts: { url: string; key: string; watchVisits: boolean },
 ): Promise<void> {
   const nowIso = new Date().toISOString();
   const [encUrl, encKey] = await Promise.all([
-    encryptSecret(sessionSecret, opts.url),
-    encryptSecret(sessionSecret, opts.key),
+    encryptSecret(cipherSecret, opts.url),
+    encryptSecret(cipherSecret, opts.key),
   ]);
 
   const stmts: D1PreparedStatement[] = [
@@ -324,6 +335,13 @@ export async function savePushWebhook(
          WHERE id = 1`,
       )
       .bind(encUrl, encKey, nowIso),
+    db
+      .prepare(
+        `UPDATE event_subscriptions
+         SET callback_url = '', secret = '', prev_secret = NULL, prev_secret_until = NULL, updated_at = ?
+         WHERE delivery_mode = 'bearer_webhook'`,
+      )
+      .bind(nowIso),
   ];
 
   if (opts.watchVisits) {
@@ -347,6 +365,43 @@ export async function savePushWebhook(
   }
 
   await db.batch(stmts);
+}
+
+export async function setPushWebhookVisits(
+  db: D1Database,
+  watchVisits: boolean,
+): Promise<boolean> {
+  const nowIso = new Date().toISOString();
+  if (watchVisits) {
+    const ins = await db
+      .prepare(
+        `INSERT OR IGNORE INTO event_subscriptions
+           (id, principal, delivery_mode, event_name, arguments_json, callback_url, secret, prev_secret, prev_secret_until, refresh_before, geofence_json, state_version, created_at, updated_at)
+         SELECT ?, 'push:webhook', 'bearer_webhook', 'location.visit', '{}', '', '', NULL, NULL, NULL, NULL, 0, ?, ?
+         FROM app_config
+         WHERE id = 1 AND push_webhook_url IS NOT NULL AND push_webhook_key IS NOT NULL`,
+      )
+      .bind(PUSH_VISIT_SUBSCRIPTION_ID, nowIso, nowIso)
+      .run();
+    if ((ins.meta.changes ?? 0) === 1) return true;
+    const exists = await db
+      .prepare(
+        `SELECT 1 AS ok FROM app_config WHERE id = 1 AND push_webhook_url IS NOT NULL AND push_webhook_key IS NOT NULL`,
+      )
+      .first<{ ok: number }>();
+    return exists != null;
+  }
+  const exists = await db
+    .prepare(
+      `SELECT 1 AS ok FROM app_config WHERE id = 1 AND push_webhook_url IS NOT NULL AND push_webhook_key IS NOT NULL`,
+    )
+    .first<{ ok: number }>();
+  if (!exists) return false;
+  await db
+    .prepare(`DELETE FROM event_subscriptions WHERE id = ? AND delivery_mode = 'bearer_webhook'`)
+    .bind(PUSH_VISIT_SUBSCRIPTION_ID)
+    .run();
+  return true;
 }
 
 export async function clearPushWebhook(db: D1Database): Promise<void> {

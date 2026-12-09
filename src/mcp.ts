@@ -139,7 +139,7 @@ async function authenticateMcp(
   env: Env,
   pathToken: string | null,
 ): Promise<{ principal: string; sharingMode: SharingMode; pushWebhookEnabled: boolean } | null> {
-  const config = await getConfig(env.DB);
+  const config = await getConfig(env.DB, env.ENCRYPTION_KEY);
   if (!config) return null;
   const pushWebhookEnabled = Boolean(config.pushWebhookUrl && config.pushWebhookKey);
 
@@ -372,7 +372,7 @@ export async function handleMcpRequest(
         if (toolName === "user_location") {
           payload = await buildUserLocationPayload(env, auth.sharingMode, toolArgs);
         } else if (auth.pushWebhookEnabled && toolName === "watch_place") {
-          payload = await createBearerGeofence(env, toolArgs, auth.sharingMode);
+          payload = await createBearerGeofence(env, toolArgs);
         } else if (auth.pushWebhookEnabled && toolName === "list_watched_places") {
           const items = await listBearerGeofences(env.DB);
           payload = {

@@ -53,6 +53,8 @@ export interface Env {
 
   ADMIN_PASSWORD?: string;
 
+  ENCRYPTION_KEY?: string;
+
   ALLOW_TEST_WEBHOOK_HTTP?: string;
 
   GEOCODER_BASE_URL?: string;

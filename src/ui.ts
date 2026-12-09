@@ -945,6 +945,7 @@ export function renderSetupPage(opts: {
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error || ('Save failed (HTTP ' + res.status + ').'));
+          statusEpoch++;
           document.getElementById('push-url').value = '';
           document.getElementById('push-key').value = '';
           renderPushWebhookState({ configured: true, host: data.host, watchVisits: data.watchVisits }, true);
@@ -979,6 +980,7 @@ export function renderSetupPage(opts: {
         try {
           const res = await fetch('/api/push-webhook', { method: 'DELETE' });
           if (!res.ok) throw new Error('Remove failed (HTTP ' + res.status + ').');
+          statusEpoch++;
           document.getElementById('push-url').value = '';
           document.getElementById('push-key').value = '';
           renderPushWebhookState({ configured: false, host: null, watchVisits: false }, true);
@@ -994,7 +996,7 @@ export function renderSetupPage(opts: {
         errEl.classList.add('hidden');
         const msg = which === 'ping'
           ? 'Rotate phone token? Existing phone senders will need the new config.'
-          : 'Rotate agent MCP credentials and remove any saved push webhook? Existing clients will need to reconnect.';
+          : 'Rotate agent MCP credentials and remove any saved push webhook and watched places? Existing clients will need to reconnect.';
         if (!confirm(msg)) return;
         try {
           const res = await fetch('/api/rotate', {

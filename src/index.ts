@@ -13,6 +13,7 @@ import {
   markOnboardingCompleted,
   rotateTokens,
   savePushWebhook,
+  setPushWebhookVisits,
   setSharingMode,
   verifyPassphrase,
 } from "./db";
@@ -141,7 +142,7 @@ async function authenticatePing(
 
 async function ensureBootstrapFromEnv(env: Env): Promise<AppConfig | null> {
   await ensureSchema(env.DB);
-  let config = await getConfig(env.DB);
+  let config = await getConfig(env.DB, env.ENCRYPTION_KEY);
   if (!config && env.ADMIN_PASSWORD && env.ADMIN_PASSWORD.length >= 8) {
     config = await claimInstance(env.DB, env.ADMIN_PASSWORD);
   }
@@ -154,7 +155,7 @@ async function requireSession(request: Request, config: AppConfig): Promise<bool
 
 export default {
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    const config = await getConfig(env.DB);
+    const config = await getConfig(env.DB, env.ENCRYPTION_KEY);
     if (!config) return;
     const events = await evaluateVisitCronTick(env);
     if (events.length > 0) {
@@ -426,6 +427,22 @@ export default {
       const suppliedKey = typeof body.key === "string" ? body.key.trim() : "";
       const watchVisits = body.watchVisits !== false;
 
+      if (!rawUrl && !suppliedKey) {
+        if (!config.pushWebhookUrl || !config.pushWebhookKey) {
+          return noStoreJson({ error: "Webhook URL is required" }, 400);
+        }
+        const ok = await setPushWebhookVisits(env.DB, watchVisits);
+        if (!ok) {
+          return noStoreJson({ error: "Push webhook is no longer configured" }, 409);
+        }
+        return noStoreJson({
+          ok: true,
+          configured: true,
+          host: new URL(config.pushWebhookUrl).host,
+          watchVisits,
+        });
+      }
+
       let effectiveUrl: string;
       let effectiveKey: string;
       let host: string;
@@ -443,10 +460,10 @@ export default {
         effectiveKey =
           suppliedKey ||
           (config.pushWebhookUrl === effectiveUrl && config.pushWebhookKey ? config.pushWebhookKey : "");
-      } else if (config.pushWebhookUrl && config.pushWebhookKey) {
+      } else if (config.pushWebhookUrl) {
         effectiveUrl = config.pushWebhookUrl;
         host = new URL(effectiveUrl).host;
-        effectiveKey = suppliedKey || config.pushWebhookKey;
+        effectiveKey = suppliedKey;
       } else {
         return noStoreJson({ error: "Webhook URL is required" }, 400);
       }
@@ -454,7 +471,7 @@ export default {
       if (!effectiveKey) {
         return noStoreJson({ error: "Bearer key is required" }, 400);
       }
-      await savePushWebhook(env.DB, config.sessionSecret, {
+      await savePushWebhook(env.DB, env.ENCRYPTION_KEY || config.sessionSecret, {
         url: effectiveUrl,
         key: effectiveKey,
         watchVisits,

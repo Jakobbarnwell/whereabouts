@@ -382,7 +382,6 @@ async function resolveNewGeofence(
 export async function createBearerGeofence(
   env: Env,
   rawArgs: unknown,
-  sharingMode: SharingMode,
 ): Promise<{
   id: string;
   address: string;
@@ -392,7 +391,7 @@ export async function createBearerGeofence(
   state?: "inside" | "outside";
   active_in_current_mode?: boolean;
 }> {
-  const config = await getConfig(env.DB);
+  const config = await getConfig(env.DB, env.ENCRYPTION_KEY);
   if (!config?.pushWebhookUrl || !config.pushWebhookKey) {
     throw new McpEventError(
       -32602,
@@ -406,16 +405,22 @@ export async function createBearerGeofence(
   const hash = await sha256Hex(canonicalJson(["push:webhook", "location.geofence", args]));
   const id = `push_geo_${hash.slice(0, 20)}`;
 
-  const formatResult = (gf: GeofenceTarget) => ({
-    id,
-    address: gf.address,
-    label: gf.label,
-    on: gf.on,
-    radius_m: gf.radiusM,
-    ...(sharingMode === "normal"
-      ? { state: gf.state.status }
-      : { active_in_current_mode: false }),
-  });
+  const formatWithLiveMode = async (gf: GeofenceTarget) => {
+    const modeRow = await env.DB.prepare(`SELECT sharing_mode FROM app_config WHERE id = 1`).first<{
+      sharing_mode: SharingMode;
+    }>();
+    const liveMode: SharingMode = modeRow?.sharing_mode ?? "paused";
+    return {
+      id,
+      address: gf.address,
+      label: gf.label,
+      on: gf.on,
+      radius_m: gf.radiusM,
+      ...(liveMode === "normal"
+        ? { state: gf.state.status }
+        : { active_in_current_mode: false }),
+    };
+  };
 
   const existing = await env.DB.prepare(
     `SELECT geofence_json FROM event_subscriptions WHERE id = ? AND delivery_mode = 'bearer_webhook'`,
@@ -423,7 +428,7 @@ export async function createBearerGeofence(
     .bind(id)
     .first<{ geofence_json: string | null }>();
   if (existing?.geofence_json) {
-    return formatResult(JSON.parse(existing.geofence_json) as GeofenceTarget);
+    return formatWithLiveMode(JSON.parse(existing.geofence_json) as GeofenceTarget);
   }
 
   const geofence = await resolveNewGeofence(env, args);
@@ -446,7 +451,7 @@ export async function createBearerGeofence(
       .bind(id)
       .first<{ geofence_json: string | null }>();
     if (raced?.geofence_json) {
-      return formatResult(JSON.parse(raced.geofence_json) as GeofenceTarget);
+      return formatWithLiveMode(JSON.parse(raced.geofence_json) as GeofenceTarget);
     }
     throw new McpEventError(
       -32602,
@@ -455,7 +460,7 @@ export async function createBearerGeofence(
   }
 
   await markOnboardingCompleted(env.DB);
-  return formatResult(geofence);
+  return formatWithLiveMode(geofence);
 }
 
 async function postSignedWebhook(opts: {
@@ -797,7 +802,7 @@ async function deliverSingleEvent(
 
 export async function dispatchEvents(env: Env, events: DomainEvent[]): Promise<number> {
   if (events.length === 0) return 0;
-  const config = await getConfig(env.DB);
+  const config = await getConfig(env.DB, env.ENCRYPTION_KEY);
   if (!config || config.sharingMode === "paused") return 0;
 
   const subs = await listActiveSubscriptions(env.DB);

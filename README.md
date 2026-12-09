@@ -27,7 +27,7 @@ Self-hosted live location MCP server for ChatGPT Dot and Grok Bot on Cloudflare 
 
 - **Sharing modes:** Switch between **Normal**, **City only** (hides coordinates, street, neighborhood, and suppresses geofences), and **Paused** (hides location and suppresses all events) anytime on `/setup`, with a live **"What Dot sees right now"** preview and 1-tap **Stop** for every active listener.
 - **Geocoding:** Reverse geocoding and `location.geofence` address lookup call [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/) and cache results in your D1 database (~11m grid cells and normalized addresses) so repeat stationary pings and repeated addresses make no external calls.
-- **Retention:** Raw pings auto-prune after 30 days. Passphrases use PBKDF2-SHA256 (100,000 iterations), OAuth uses PKCE `S256` with atomic single-use authorization codes, and webhook callbacks verify HMAC-SHA256 Standard Webhooks signatures and block private/loopback targets and redirects.
+- **Retention:** Raw pings auto-prune after 30 days. Passphrases use PBKDF2-SHA256 (100,000 iterations), OAuth uses PKCE `S256` with atomic single-use authorization codes, webhook callbacks verify HMAC-SHA256 Standard Webhooks signatures and block private/loopback targets and redirects, and push webhook URLs/keys are AES-256-GCM encrypted in D1 (set an optional `ENCRYPTION_KEY` Worker secret to keep the cipher key outside D1).
 
 ## Local development
 
