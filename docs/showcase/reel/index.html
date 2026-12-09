@@ -578,9 +578,9 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   text-wrap: balance;
 }
 .reel-tabs {
-  margin-top: 26px;
+  margin-top: 22px;
   display: grid;
-  gap: 8px;
+  gap: 7px;
 }
 .reel-tab {
   position: relative;
@@ -588,11 +588,11 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   align-items: center;
   gap: 14px;
   width: 100%;
-  padding: 15px 18px;
+  padding: 13px 16px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 14px;
   text-align: left;
-  font: 500 clamp(17px, 1.3vw, 19px)/1.22 Roundo, ui-rounded, system-ui, sans-serif;
+  font: 500 clamp(16px, 1.22vw, 18px)/1.2 Roundo, ui-rounded, system-ui, sans-serif;
   letter-spacing: -0.015em;
   color: var(--muted);
   background: rgba(var(--panel-rgb), 0.5);
@@ -724,9 +724,11 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
     <div class="reel-in">
       <p class="big" id="ex-h">Letting <span data-agent-text="name">your dot</span> know where you are lets it be much more useful.</p>
       <div class="reel-tabs" role="tablist" aria-label="Examples">
-        <button class="reel-tab on" type="button" role="tab" aria-selected="true"><span class="num">01</span><span>Location-appropriate reminders</span></button>
-        <button class="reel-tab" type="button" role="tab" aria-selected="false"><span class="num">02</span><span>Find something nearby</span></button>
-        <button class="reel-tab" type="button" role="tab" aria-selected="false"><span class="num">03</span><span>Land somewhere new</span></button>
+        <button class="reel-tab on" type="button" role="tab" aria-selected="true"><span class="num">01</span><span>Find something nearby</span></button>
+        <button class="reel-tab" type="button" role="tab" aria-selected="false"><span class="num">02</span><span>Remembering a parcel</span></button>
+        <button class="reel-tab" type="button" role="tab" aria-selected="false"><span class="num">03</span><span>Daily planning</span></button>
+        <button class="reel-tab" type="button" role="tab" aria-selected="false"><span class="num">04</span><span>Remembering the milk</span></button>
+        <button class="reel-tab" type="button" role="tab" aria-selected="false"><span class="num">05</span><span>Landing somewhere new</span></button>
       </div>
       <div class="reel-ctrl">
         <button class="reel-btn reel-prev" type="button" aria-label="Previous example"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5"/></svg></button>
@@ -736,14 +738,24 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
       <div class="reel-panels">
         <div class="reel-panel on">
           <div class="talk">
-            <p class="say dot" data-said="workParcel"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Btw, you're right by the parcel shop. It's open till 7 if you want to grab it.</p>
-            <p class="say dot" data-said="dwell"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Your dentist is at 2, about 25 min from the office. I'll nudge you at 1:30.</p>
+            <p class="say you">Any new coffee places near me?</p>
+            <p class="say dot" data-said="cafe"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Try Café Charbon, it's 6 min up Rue Oberkampf.</p>
           </div>
         </div>
         <div class="reel-panel">
           <div class="talk">
-            <p class="say you">Any good coffee around here?</p>
-            <p class="say dot" data-said="cafe"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Try Café Charbon, it's 6 min up Rue Oberkampf.</p>
+            <p class="say dot" data-said="fire"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>You've got a parcel nearby — want to collect it? It's open till 7.</p>
+          </div>
+        </div>
+        <div class="reel-panel">
+          <div class="talk">
+            <p class="say dot" data-said="dwell"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Dentist at 2 — about 25 min from the office. I'll nudge you to leave at 1:30.</p>
+          </div>
+        </div>
+        <div class="reel-panel">
+          <div class="talk">
+            <p class="say you">Remind me to grab groceries when I leave work.</p>
+            <p class="say dot" data-said="leave"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Heading home? Don't forget to grab groceries on the way.</p>
           </div>
         </div>
         <div class="reel-panel">
@@ -904,7 +916,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
 
 <script src="../../assets/agent.js?v=5" defer></script>
 <script src="../assets/ink-data.js?v=6" defer></script>
-<script src="../assets/ink.js?v=8" defer></script>
-<script src="site.js?v=6" defer></script>
+<script src="../assets/ink.js?v=9" defer></script>
+<script src="site.js?v=7" defer></script>
 </body>
 </html>

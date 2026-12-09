@@ -12,9 +12,11 @@
   function ease(v) { return v < 0.5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2; }
 
   var PLAY = {
-    1: { dur: 15.2, pts: [[0, 2.98], [0.7, 3.01], [1.6, 3.07], [5.8, 3.26], [7.6, 3.38], [9.4, 3.55], [10.0, 3.58], [15.2, 3.68]] },
-    2: { dur: 10.2, pts: [[0, 1.97], [1.95, 2.02], [3.15, 2.16], [4.5, 2.28], [7.8, 2.6], [10.2, 2.66]] },
-    3: { dur: 11.1, pts: [[0, 4.0], [2.4, 4.3], [4.05, 4.41], [5.55, 4.45], [8.1, 4.62], [11.1, 4.68]] }
+    1: { dur: 10.2, pts: [[0, 1.97], [1.95, 2.02], [3.15, 2.16], [4.5, 2.28], [7.8, 2.6], [10.2, 2.66]] },
+    2: { dur: 10.4, pts: [[0, 1.14], [1.2, 1.24], [4.4, 1.44], [5.8, 1.54], [10.4, 1.66]] },
+    3: { dur: 9.6, pts: [[0, 3.0], [2.7, 3.2], [4.5, 3.44], [5.25, 3.52], [9.6, 3.66]] },
+    4: { dur: 10.8, pts: [[0, 6.0], [1.8, 6.06], [2.8, 6.18], [5.8, 6.4], [7.2, 6.54], [10.8, 6.66]] },
+    5: { dur: 11.1, pts: [[0, 4.0], [2.4, 4.3], [4.05, 4.41], [5.55, 4.45], [8.1, 4.62], [11.1, 4.68]] }
   };
 
   function evalPlay(tab, s) {
@@ -74,7 +76,7 @@
     return b;
   }
 
-  var TAB_BASE = { 1: 3, 2: 2, 3: 4 };
+  var TAB_BASE = { 1: 2, 2: 1, 3: 3, 4: 6, 5: 4 };
   panels.forEach(function (c, i) {
     var tab = i + 1;
     var base = TAB_BASE[tab];
@@ -86,7 +88,7 @@
       for (var j = k + 1; j < says.length; j++) {
         if (says[j].classList.contains("dot")) {
           var next = TL.said[says[j].getAttribute("data-said")];
-          to = kind === "dot" ? Math.min(next - 0.14, 3.36) : Math.min(to, next + 0.36);
+          to = kind === "dot" ? next - 0.06 : base === 6 ? TL.leaveWalk[0] + 0.04 : Math.min(to, next + 0.36);
           break;
         }
       }
@@ -211,27 +213,21 @@
   var agent = { x: 0, y: 0, k: 0, top: 0, bottom: 0, align: 0.5 };
   var smoothPos = { ready: false, x: 0, y: 0, align: 0.5 };
 
-  function anchor(tab, t) {
+  function anchor(tab) {
     var d = geo.dock;
     var pw = Math.max(geo.ic, d.f1 * pillLoose / 100);
     var headH = geo.ic + 5 + d.f1 * pillRatio / 2;
     if (geo.tall) {
-      if (tab === 1) {
-        var m1 = { x: 24 + pw / 2, y: 92 + headH, align: 0 };
-        var m2 = { x: geo.vw - 24 - pw / 2, y: 108 + headH, align: 1 };
-        var mk = ease(sat((t - 3.35) / 0.14));
-        return { x: m1.x + (m2.x - m1.x) * mk, y: m1.y + (m2.y - m1.y) * mk, align: m1.align + (m2.align - m1.align) * mk };
-      }
-      if (tab === 2) return { x: geo.vw - 24 - pw / 2, y: 92 + headH, align: 1 };
-      return { x: Math.min(geo.vw - 24 - pw / 2, geo.vw * 0.7), y: 96 + headH, align: 0.75 };
+      if (tab === 1) return { x: geo.vw - 24 - pw / 2, y: 92 + headH, align: 1 };
+      if (tab === 2) return { x: 24 + pw / 2, y: 98 + headH, align: 0 };
+      if (tab === 3) return { x: geo.vw * 0.52, y: 96 + headH, align: 0.5 };
+      if (tab === 4) return { x: geo.vw - 24 - pw / 2, y: 108 + headH, align: 1 };
+      return { x: Math.min(geo.vw - 24 - pw / 2, geo.vw * 0.7), y: 94 + headH, align: 0.75 };
     }
-    if (tab === 1) {
-      var a1 = { x: Math.max(geo.col + 95, geo.vw * 0.56), y: Math.min(geo.vh - 195, Math.max(260, geo.vh * 0.58)) + headH, align: 0.3 };
-      var a2 = { x: geo.vw - Math.max(150, geo.vw * 0.15), y: Math.max(115, geo.vh * 0.17) + headH, align: 1 };
-      var k2 = ease(sat((t - 3.34) / 0.16));
-      return { x: a1.x + (a2.x - a1.x) * k2, y: a1.y + (a2.y - a1.y) * k2, align: a1.align + (a2.align - a1.align) * k2 };
-    }
-    if (tab === 2) return { x: geo.vw - Math.max(150, geo.vw * 0.14), y: Math.min(geo.vh - 200, Math.max(240, geo.vh * 0.58)) + headH, align: 1 };
+    if (tab === 1) return { x: geo.vw - Math.max(150, geo.vw * 0.14), y: Math.min(geo.vh - 200, Math.max(240, geo.vh * 0.58)) + headH, align: 1 };
+    if (tab === 2) return { x: Math.max(geo.col + 80, geo.vw * 0.52), y: Math.min(geo.vh - 195, Math.max(250, geo.vh * 0.58)) + headH, align: 0.3 };
+    if (tab === 3) return { x: geo.vw - Math.max(150, geo.vw * 0.15), y: Math.max(115, geo.vh * 0.17) + headH, align: 1 };
+    if (tab === 4) return { x: Math.max(geo.col + 90, geo.vw * 0.56), y: Math.min(geo.vh - 195, Math.max(250, geo.vh * 0.56)) + headH, align: 0.35 };
     return { x: Math.max(geo.col + 100, geo.vw * 0.6), y: Math.max(100, geo.vh * 0.18) + headH, align: 0.5 };
   }
 
@@ -329,9 +325,9 @@
   }
 
   var WINDOWS = {
-    shop: [[TL.workRing[0], 3.44]],
-    cafe: [[TL.route[0] + 0.06, 2.9]],
-    work: [[2.96, 4.0]],
+    shop: [[TL.ring[0], 1.85]],
+    cafe: [[TL.route[0] + 0.06, 2.85]],
+    work: [[2.96, 3.85], [5.95, 6.85]],
     paris: [[3.88, 4.26]],
     tokyo: [[4.1, 4.35]],
     haneda: [[4.36, 4.54]],

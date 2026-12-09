@@ -71,6 +71,13 @@
     }
     return this.len;
   };
+  Path.prototype.exit = function (c, r) {
+    for (var d = 0; d <= this.len; d += 1) {
+      var p = this.at(d);
+      if (Math.hypot(p[0] - c[0], p[1] - c[1]) >= r) return d;
+    }
+    return this.len;
+  };
   Path.prototype.rel = function (o) {
     return this.pts.map(function (p) { return [p[0] - o[0], p[1] - o[1]]; });
   };
@@ -127,6 +134,10 @@
   var shopPath = new Path(flat(D.routes.shop));
   var cafePath = new Path(flat(D.routes.cafe));
   var workPath = new Path(flat(D.routes.work));
+  var leaveRaw = new Path(workPath.pts.slice().reverse());
+  var leavePts = [];
+  for (var li = 0; li <= 40; li++) leavePts.push(leaveRaw.at(Math.min(460, leaveRaw.len) * li / 40));
+  var leavePath = new Path(leavePts);
   var HANEDA = D.haneda.slice(), SHIBUYA = D.shibuya.slice();
   var TC = D.tc.slice();
   var HOTEL = [SHIBUYA[0] - 360, SHIBUYA[1] - 240];
@@ -147,6 +158,7 @@
     hotel: HOTEL
   };
   var RING = 300;
+  var LEAVE_RING = 200;
 
   var TL = {
     pin: 0.7,
@@ -157,20 +169,21 @@
     route: [2.02, 2.16],
     cafe: 2.14,
     walk2: [2.28, 2.6],
-    walk3: [3.0, 3.38],
-    dwell: [3.39, 3.55],
+    walk3: [3.0, 3.2],
+    dwell: [3.21, 3.44],
     fly: [4.02, 4.3],
     land: [4.36, 4.41],
     train: [4.43, 4.55],
     hotel: [4.53, 4.62],
+    leaveRing: [6.08, 6.18],
+    leaveWalk: [6.22, 6.54],
     end: 5.2
   };
   TL.fire = TL.walk1[0] + (TL.walk1[1] - TL.walk1[0]) * shopPath.enter(P.shop, RING) / shopPath.len;
   TL.dry = [TL.fire + 0.14, TL.fire + 0.28];
-  TL.workRing = [2.96, 3.04];
-  TL.workFire = TL.walk3[0] + (TL.walk3[1] - TL.walk3[0]) * workPath.enter(P.shop, RING) / workPath.len;
-  TL.workDry = [3.26, 3.38];
-  TL.said = { mail: TL.mail[0], set: 1.16, fire: TL.fire + 0.015, cafe: TL.cafe, workParcel: TL.workFire + 0.01, dwell: TL.dwell[1], land: TL.land[0] + 0.02 };
+  TL.leaveFire = TL.leaveWalk[0] + (TL.leaveWalk[1] - TL.leaveWalk[0]) * leavePath.exit(P.work, LEAVE_RING) / leavePath.len;
+  TL.leaveDry = [TL.leaveFire + 0.12, TL.leaveFire + 0.24];
+  TL.said = { mail: TL.mail[0], set: 1.16, fire: TL.fire + 0.015, cafe: TL.cafe, dwell: TL.dwell[1], land: TL.land[0] + 0.02, leave: TL.leaveFire + 0.015 };
 
   function snap(t) {
     if (t < 0.75) return 0;
@@ -185,8 +198,8 @@
     [1.72, { x: 87, y: -12, w: 1150 }],
     [1.98, { x: 206, y: 73, w: 720 }],
     [2.72, { x: 206, y: 73, w: 720 }],
-    [2.98, { x: -75, y: 115, w: 1420 }],
-    [3.7, { x: -75, y: 115, w: 1420 }],
+    [2.98, { x: -69, y: 173, w: 1300 }],
+    [3.7, { x: -69, y: 173, w: 1300 }],
     [4.0, { x: 4.6e6, y: 0.75e6, w: 12.6e6 }],
     [4.3, { x: 5.4e6, y: 0.45e6, w: 12e6 }],
     [4.41, { x: HANEDA[0] - 2800, y: HANEDA[1] + 4600, w: 19000 }],
@@ -194,7 +207,9 @@
     [4.62, { x: HOTEL[0] + 250, y: HOTEL[1] + 150, w: 1500 }],
     [4.74, { x: HOTEL[0] + 250, y: HOTEL[1] + 150, w: 1500 }],
     [5.0, { x: 5.0e6, y: 0.55e6, w: 13.6e6 }],
-    [99, { x: 5.0e6, y: 0.55e6, w: 13.6e6 }]
+    [5.7, { x: 5.0e6, y: 0.55e6, w: 13.6e6 }],
+    [6.0, { x: -350, y: 205, w: 1120 }],
+    [99, { x: -350, y: 205, w: 1120 }]
   ];
   var camFns = [];
   for (var ci = 0; ci < CAMS.length - 1; ci++) camFns.push(zoomPath(CAMS[ci][1], CAMS[ci + 1][1]));
@@ -219,7 +234,10 @@
     if (t < TL.fly[1]) return flightPath.at(span(t, TL.fly) * flightPath.len);
     if (t < TL.train[0]) return P.haneda;
     if (t < TL.train[1]) return trainPath.at(span(t, TL.train) * trainPath.len);
-    return P.hotel;
+    if (t < 5.8) return P.hotel;
+    if (t < TL.leaveWalk[0]) return P.work;
+    if (t < TL.leaveWalk[1]) return leavePath.at(span(t, TL.leaveWalk) * leavePath.len);
+    return leavePath.pts[leavePath.pts.length - 1];
   }
 
   var HP = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
@@ -763,6 +781,7 @@
     R.addLayer("shop", [shopPath.pts]);
     R.addLayer("cafe", [cafePath.pts]);
     R.addLayer("work", [workPath.pts]);
+    R.addLayer("leave", [leavePath.pts]);
     R.addLayer("flight", [flightPath.pts]);
     R.addLayer("train", [trainPath.rel(HANEDA)], HANEDA);
 
@@ -845,16 +864,20 @@
       });
 
       var paris = 1 - smooth(25e3, 80e3, w);
-      var preWork = 1 - smooth(2.85, 2.98, t);
-      lines.push({ name: "shop", color: trailCol, alpha: 0.85 * paris * preWork, width: 1.5, prog: span(t, TL.walk1) * shopPath.len, dash: 7 });
-      lines.push({ name: "cafe", color: routeCol, alpha: 0.9 * paris * preWork, width: 2.2, prog: span(t, TL.route) * cafePath.len, dash: 9 });
-      lines.push({ name: "work", color: trailCol, alpha: 0.85 * paris, width: 1.5, prog: span(t, TL.walk3) * workPath.len, dash: 7 });
-      lines.push({ name: "flight", color: routeCol, alpha: 0.9 * (0.3 + 0.7 * smooth(20e3, 300e3, w)), width: 1.6, prog: span(t, TL.fly) * flightPath.len, dash: 9 / cam.s });
-      lines.push({ name: "train", color: trailCol, alpha: 0.85 * (1 - smooth(60e3, 200e3, w)), width: 1.5, prog: span(t, TL.train) * trainPath.len, dash: Math.max(7, 6 / cam.s) });
+      var inShop = t >= 0.9 && t < 1.9 ? 1 : 0;
+      var inCafe = t >= 1.9 && t < 2.9 ? 1 : 0;
+      var inWork = t >= 2.9 && t < 3.9 ? 1 : 0;
+      var inLeave = t >= 5.9 ? 1 : 0;
+      lines.push({ name: "shop", color: trailCol, alpha: 0.85 * paris * inShop, width: 1.5, prog: span(t, TL.walk1) * shopPath.len, dash: 7 });
+      lines.push({ name: "cafe", color: routeCol, alpha: 0.9 * paris * inCafe, width: 2.2, prog: span(t, TL.route) * cafePath.len, dash: 9 });
+      lines.push({ name: "work", color: trailCol, alpha: 0.85 * paris * inWork, width: 1.5, prog: span(t, TL.walk3) * workPath.len, dash: 7 });
+      lines.push({ name: "leave", color: trailCol, alpha: 0.85 * paris * inLeave, width: 1.5, prog: span(t, TL.leaveWalk) * leavePath.len, dash: 7 });
+      lines.push({ name: "flight", color: routeCol, alpha: 0.9 * (0.3 + 0.7 * smooth(20e3, 300e3, w)) * (1 - inLeave), width: 1.6, prog: span(t, TL.fly) * flightPath.len, dash: 9 / cam.s });
+      lines.push({ name: "train", color: trailCol, alpha: 0.85 * (1 - smooth(60e3, 200e3, w)) * (1 - inLeave), width: 1.5, prog: span(t, TL.train) * trainPath.len, dash: Math.max(7, 6 / cam.s) });
 
       var found = live ? ease(sat((age - 1.7) / 0.7)) : 1;
       marks.push({ x: P.home[0], y: P.home[1], r: 70, min: 5, grow: live ? ease(sat((age - 2.4) / 2.6)) : 1, dens: 0.6, col: [1, 0], seed: 0.13 });
-      if (t >= TL.ring[0] && t < 2.9) {
+      if (t >= TL.ring[0] && t < 1.9) {
         var dryK = span(t, TL.dry);
         var flash = t >= TL.fire ? 1 - span(t, [TL.fire, TL.fire + 0.1]) : 0;
         var dens = (0.5 + 0.5 * flash) * (1 - ease(dryK));
@@ -862,36 +885,36 @@
           marks.push({ x: P.shop[0], y: P.shop[1], r: RING * (1 + 0.05 * dryK), ring: true, band: 0.045 + 0.05 * dryK, sweep: span(t, TL.ring) * 1.03, dens: dens, col: [1, 0], seed: 0.42 });
         }
       }
-      if (t >= TL.workRing[0] && t < 3.6) {
-        var wDryK = span(t, TL.workDry);
-        var wFlash = t >= TL.workFire ? 1 - span(t, [TL.workFire, TL.workFire + 0.08]) : 0;
-        var wDens = (0.5 + 0.5 * wFlash) * (1 - ease(wDryK));
-        if (wDens > 0.003) {
-          marks.push({ x: P.shop[0], y: P.shop[1], r: RING * (1 + 0.05 * wDryK), ring: true, band: 0.045 + 0.05 * wDryK, sweep: span(t, TL.workRing) * 1.03, dens: wDens, col: [1, 0], seed: 0.42 });
+      if (t >= TL.leaveRing[0]) {
+        var lDryK = span(t, TL.leaveDry);
+        var lFlash = t >= TL.leaveFire ? 1 - span(t, [TL.leaveFire, TL.leaveFire + 0.1]) : 0;
+        var lDens = (0.5 + 0.5 * lFlash) * (1 - ease(lDryK));
+        if (lDens > 0.003) {
+          marks.push({ x: P.work[0], y: P.work[1], r: LEAVE_RING * (1 + 0.05 * lDryK), ring: true, band: 0.05 + 0.05 * lDryK, sweep: span(t, TL.leaveRing) * 1.03, dens: lDens, col: [1, 0], seed: 0.64 });
         }
       }
-      if (t >= TL.dwell[0]) marks.push({ x: P.work[0], y: P.work[1], r: 90, min: 6, grow: ease(span(t, TL.dwell)), dens: 0.62, col: [1, 0], seed: 0.37 });
-      if (t >= TL.land[0]) marks.push({ x: P.haneda[0], y: P.haneda[1], r: 2300, min: 8, grow: 1 - Math.pow(1 - span(t, TL.land), 3), dens: 0.55, col: [0, 1], seed: 0.71 });
-      if (t >= TL.hotel[0]) marks.push({ x: P.hotel[0], y: P.hotel[1], r: 110, min: 5, grow: ease(span(t, TL.hotel)), dens: 0.62, col: [1, 0], seed: 0.91 });
+      if (t >= TL.dwell[0] && t < 4.5) marks.push({ x: P.work[0], y: P.work[1], r: 90, min: 6, grow: ease(span(t, TL.dwell)), dens: 0.62, col: [1, 0], seed: 0.37 });
+      if (t >= TL.land[0] && t < 5.8) marks.push({ x: P.haneda[0], y: P.haneda[1], r: 2300, min: 8, grow: 1 - Math.pow(1 - span(t, TL.land), 3), dens: 0.55, col: [0, 1], seed: 0.71 });
+      if (t >= TL.hotel[0] && t < 5.8) marks.push({ x: P.hotel[0], y: P.hotel[1], r: 110, min: 5, grow: ease(span(t, TL.hotel)), dens: 0.62, col: [1, 0], seed: 0.91 });
 
       function marker(p, a) {
         if (a > 0.004) points.push({ p: p, size: 13, color: INK, border: 0.62, hollow: true, alpha: a * 0.9 });
       }
       var near = 1 - smooth(8e3, 30e3, w);
-      marker(P.shop, Math.max(window01(t, TL.ring[0] - 0.02, 2.75, 0.04), window01(t, TL.workRing[0] - 0.02, 3.45, 0.04)) * near);
-      marker(P.cafe, window01(t, TL.route[0] + 0.06, 3.72, 0.05) * near);
-      marker(P.work, window01(t, 2.78, 4.1, 0.05) * near);
-      marker(P.hotel, window01(t, TL.train[0], 9, 0.05) * (1 - smooth(40e3, 120e3, w)));
+      marker(P.shop, window01(t, TL.ring[0] - 0.02, 2.75, 0.04) * near);
+      marker(P.cafe, window01(t, TL.route[0] + 0.06, 2.85, 0.05) * near);
+      marker(P.work, Math.max(window01(t, 2.78, 4.1, 0.05), window01(t, 5.95, 7.0, 0.04)) * near);
+      marker(P.hotel, window01(t, TL.train[0], 5.6, 0.05) * (1 - smooth(40e3, 120e3, w)));
 
       var you = youAt(t);
       if (live && t < TL.walk1[0] && age < 1.7) you = shopPath.at(30 * (1 - ease(sat(age / 1.7))));
       var youA = live ? sat((age - 0.2) / 0.8) : 1;
-      var youVis = youA * (1 - smooth(4.86, 4.98, t));
+      var youVis = youA * (1 - smooth(4.86, 4.98, t) * (1 - smooth(5.85, 5.98, t)));
       var crowdK = 1 - smooth(3500, 6500, w);
       var cSize = S.wide ? 10.5 : 9.5;
       if (crowdK > 0.01) {
         var cc = live ? S.clock : 0, cA = crowdK * youA * (0.9 - 0.38 * found);
-        var list = t < 4.3 ? crowdParis : t > 4.45 ? crowdTokyo : [];
+        var list = t < 4.3 || t > 5.8 ? crowdParis : t > 4.45 ? crowdTokyo : [];
         for (var ci = 0; ci < list.length; ci++) {
           points.push({ p: walker(list[ci], cc), size: cSize, color: CROWD, ring: HALO, border: 0.7, alpha: cA * list[ci].a });
         }
@@ -910,8 +933,8 @@
       });
       var fk = t >= TL.fire && t < 2.9 ? span(t, [TL.fire, TL.fire + 0.08]) : 0;
       if (fk > 0 && fk < 1) points.push({ p: P.shop, size: 2 * RING * cam.s * (1 + 0.35 * fk), color: INK, border: 0.96, hollow: true, alpha: 0.5 * (1 - fk) });
-      var wfk = t >= TL.workFire ? span(t, [TL.workFire, TL.workFire + 0.08]) : 0;
-      if (wfk > 0 && wfk < 1) points.push({ p: P.shop, size: 2 * RING * cam.s * (1 + 0.35 * wfk), color: INK, border: 0.96, hollow: true, alpha: 0.5 * (1 - wfk) });
+      var lfk = t >= TL.leaveFire ? span(t, [TL.leaveFire, TL.leaveFire + 0.08]) : 0;
+      if (lfk > 0 && lfk < 1) points.push({ p: P.work, size: 2 * LEAVE_RING * cam.s * (1 + 0.35 * lfk), color: INK, border: 0.96, hollow: true, alpha: 0.5 * (1 - lfk) });
       var lk = t >= TL.land[0] ? span(t, [TL.land[0], TL.land[0] + 0.07]) : 0;
       if (lk > 0 && lk < 1) points.push({ p: P.haneda, size: 20 + 170 * lk, color: INK, border: 0.93, hollow: true, alpha: 0.6 * (1 - lk) });
       points.push({ p: you, size: 21, color: INK, alpha: 0.14 * youVis * found });
