@@ -883,14 +883,6 @@
 
       var found = live ? ease(sat((age - 1.7) / 0.7)) : 1;
       marks.push({ x: P.home[0], y: P.home[1], r: 70, min: 5, grow: live ? ease(sat((age - 2.4) / 2.6)) : 1, dens: 0.6, col: [1, 0], seed: 0.13 });
-      if (t >= TL.ring[0] && t < 1.9) {
-        var dryK = span(t, TL.dry);
-        var flash = t >= TL.fire ? 1 - span(t, [TL.fire, TL.fire + 0.1]) : 0;
-        var dens = (0.5 + 0.5 * flash) * (1 - ease(dryK));
-        if (dens > 0.003) {
-          marks.push({ x: P.shop[0], y: P.shop[1], r: RING * (1 + 0.05 * dryK), ring: true, band: 0.045 + 0.05 * dryK, sweep: span(t, TL.ring) * 1.03, dens: dens, col: [1, 0], seed: 0.42 });
-        }
-      }
       if (t >= TL.leaveRing[0]) {
         var lDryK = span(t, TL.leaveDry);
         var lFlash = t >= TL.leaveFire ? 1 - span(t, [TL.leaveFire, TL.leaveFire + 0.1]) : 0;
