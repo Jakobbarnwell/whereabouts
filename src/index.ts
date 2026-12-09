@@ -443,40 +443,26 @@ export default {
         });
       }
 
-      let effectiveUrl: string;
-      let effectiveKey: string;
-      let host: string;
-      if (rawUrl) {
-        const allowTestHttp = env.ALLOW_TEST_WEBHOOK_HTTP === "1";
-        let parsed: URL;
-        try {
-          parsed = validateCallbackUrl(rawUrl, allowTestHttp);
-        } catch (err) {
-          const msg = err instanceof McpEventError ? err.message : "Invalid webhook URL";
-          return noStoreJson({ error: msg }, 400);
-        }
-        effectiveUrl = parsed.toString();
-        host = parsed.host;
-        effectiveKey =
-          suppliedKey ||
-          (config.pushWebhookUrl === effectiveUrl && config.pushWebhookKey ? config.pushWebhookKey : "");
-      } else if (config.pushWebhookUrl) {
-        effectiveUrl = config.pushWebhookUrl;
-        host = new URL(effectiveUrl).host;
-        effectiveKey = suppliedKey;
-      } else {
-        return noStoreJson({ error: "Webhook URL is required" }, 400);
+      if (!rawUrl || !suppliedKey) {
+        return noStoreJson(
+          { error: "Provide both Webhook URL and Bearer key to save or replace credentials" },
+          400,
+        );
       }
-
-      if (!effectiveKey) {
-        return noStoreJson({ error: "Bearer key is required" }, 400);
+      const allowTestHttp = env.ALLOW_TEST_WEBHOOK_HTTP === "1";
+      let parsed: URL;
+      try {
+        parsed = validateCallbackUrl(rawUrl, allowTestHttp);
+      } catch (err) {
+        const msg = err instanceof McpEventError ? err.message : "Invalid webhook URL";
+        return noStoreJson({ error: msg }, 400);
       }
       await savePushWebhook(env.DB, env.ENCRYPTION_KEY || config.sessionSecret, {
-        url: effectiveUrl,
-        key: effectiveKey,
+        url: parsed.toString(),
+        key: suppliedKey,
         watchVisits,
       });
-      return noStoreJson({ ok: true, configured: true, host, watchVisits });
+      return noStoreJson({ ok: true, configured: true, host: parsed.host, watchVisits });
     }
 
     if (path === "/api/push-webhook/test" && request.method === "POST") {

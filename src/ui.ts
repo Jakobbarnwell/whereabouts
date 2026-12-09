@@ -686,9 +686,9 @@ export function renderSetupPage(opts: {
       <details id="push-webhook-box" ${opts.pushWebhook.configured ? "open" : ""}>
         <summary id="push-summary" style="margin-top:0">Push webhook (Grok Bot)${opts.pushWebhook.configured ? " · Active" : ""}</summary>
         <p style="margin-top:10px">Create a routine in <strong>Grok Bot</strong> with a <strong>Webhook trigger</strong>, save it as Active, and paste its URL and Bearer key (shown in the Grok Bot desktop app). Once saved, Whereabouts pushes visit events and enables <code>watch_place</code> reminders for Grok Bot.</p>
-        <label id="push-url-label" for="push-url">Webhook URL${opts.pushWebhook.configured && opts.pushWebhook.host ? ` (saved for ${esc(opts.pushWebhook.host)} — leave blank to keep)` : ""}</label>
+        <label id="push-url-label" for="push-url">Webhook URL${opts.pushWebhook.configured && opts.pushWebhook.host ? ` (saved for ${esc(opts.pushWebhook.host)} — enter URL + key to replace)` : ""}</label>
         <input id="push-url" type="url" placeholder="${opts.pushWebhook.configured && opts.pushWebhook.host ? `Saved (${esc(opts.pushWebhook.host)})` : "https://..."}" autocomplete="off">
-        <label id="push-key-label" for="push-key" style="margin-top:10px">Bearer key${opts.pushWebhook.configured ? " (saved — leave blank to keep)" : ""}</label>
+        <label id="push-key-label" for="push-key" style="margin-top:10px">Bearer key${opts.pushWebhook.configured ? " (saved — enter URL + key to replace)" : ""}</label>
         <input id="push-key" type="password" placeholder="${opts.pushWebhook.configured ? "Saved" : "Paste Bearer key"}" autocomplete="new-password">
         <label style="display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--fg);cursor:pointer">
           <input id="push-visits" type="checkbox" style="width:auto" ${opts.pushWebhook.configured ? (opts.pushWebhook.watchVisits ? "checked" : "") : "checked"}>
@@ -922,10 +922,10 @@ export function renderSetupPage(opts: {
         const visitsInput = document.getElementById('push-visits');
         if (summary) summary.textContent = 'Push webhook (Grok Bot)' + (configured ? ' · Active' : '');
         if (urlLabel) {
-          urlLabel.textContent = 'Webhook URL' + (configured && host ? ' (saved for ' + host + ' — leave blank to keep)' : '');
+          urlLabel.textContent = 'Webhook URL' + (configured && host ? ' (saved for ' + host + ' — enter URL + key to replace)' : '');
         }
         if (urlInput) urlInput.placeholder = configured && host ? 'Saved (' + host + ')' : 'https://...';
-        if (keyLabel) keyLabel.textContent = 'Bearer key' + (configured ? ' (saved — leave blank to keep)' : '');
+        if (keyLabel) keyLabel.textContent = 'Bearer key' + (configured ? ' (saved — enter URL + key to replace)' : '');
         if (keyInput) keyInput.placeholder = configured ? 'Saved' : 'Paste Bearer key';
         if (visitsInput && syncCheckbox) visitsInput.checked = configured ? Boolean(pw.watchVisits) : true;
         document.getElementById('push-test-btn').disabled = !configured;

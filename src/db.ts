@@ -211,10 +211,17 @@ export async function getConfig(
     .first<Record<string, string | null>>();
   if (!row) return null;
   const sessionSecret = row.session_secret!;
-  const cipherSecret = encryptionKey || sessionSecret;
+  const decryptWithFallback = async (stored: string | null | undefined): Promise<string | null> => {
+    if (!stored) return null;
+    if (encryptionKey) {
+      const primary = await decryptSecret(encryptionKey, stored);
+      if (primary != null) return primary;
+    }
+    return decryptSecret(sessionSecret, stored);
+  };
   const [pushWebhookUrl, pushWebhookKey] = await Promise.all([
-    row.push_webhook_url ? decryptSecret(cipherSecret, row.push_webhook_url) : Promise.resolve(null),
-    row.push_webhook_key ? decryptSecret(cipherSecret, row.push_webhook_key) : Promise.resolve(null),
+    decryptWithFallback(row.push_webhook_url),
+    decryptWithFallback(row.push_webhook_key),
   ]);
   return {
     passwordHash: row.password_hash!,
@@ -384,12 +391,13 @@ export async function setPushWebhookVisits(
       .bind(PUSH_VISIT_SUBSCRIPTION_ID, nowIso, nowIso)
       .run();
     if ((ins.meta.changes ?? 0) === 1) return true;
-    const exists = await db
+    const visitSub = await db
       .prepare(
-        `SELECT 1 AS ok FROM app_config WHERE id = 1 AND push_webhook_url IS NOT NULL AND push_webhook_key IS NOT NULL`,
+        `SELECT 1 AS ok FROM event_subscriptions WHERE id = ? AND delivery_mode = 'bearer_webhook'`,
       )
+      .bind(PUSH_VISIT_SUBSCRIPTION_ID)
       .first<{ ok: number }>();
-    return exists != null;
+    return visitSub != null;
   }
   const exists = await db
     .prepare(
