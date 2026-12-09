@@ -160,14 +160,14 @@
     tokyo: [HANEDA[0] - 2000, HANEDA[1] + 6000],
     hotel: HOTEL
   };
-  var RING = 300;
+  var RING = 490;
   var LEAVE_RING = 200;
 
   var TL = {
     pin: 0.7,
     mail: [1.0, 1.14],
-    ring: [1.14, 1.24],
-    walk1: [1.28, 1.54],
+    ring: [1.04, 1.16],
+    walk1: [1.32, 1.6],
     ask: 2.0,
     route: [2.02, 2.16],
     cafe: 2.14,
@@ -182,8 +182,8 @@
     leaveWalk: [6.22, 6.54],
     end: 5.2
   };
-  TL.fire = TL.walk1[0] + (TL.walk1[1] - TL.walk1[0]) * shopPath.enter(P.shop, RING) / shopPath.len;
-  TL.dry = [TL.fire + 0.14, TL.fire + 0.28];
+  TL.fire = 1.16;
+  TL.dry = [1.56, 1.68];
   TL.leaveFire = TL.leaveWalk[0] + (TL.leaveWalk[1] - TL.leaveWalk[0]) * leavePath.exit(P.work, LEAVE_RING) / leavePath.len;
   TL.leaveDry = [TL.leaveFire + 0.12, TL.leaveFire + 0.24];
   TL.said = { mail: TL.mail[0], set: 1.16, fire: TL.fire + 0.015, cafe: TL.cafe, dwell: TL.dwell[1], land: TL.land[0] + 0.02, leave: TL.leaveFire + 0.015 };
@@ -197,8 +197,8 @@
   var CAMS = [
     [0, { x: 420, y: -250, w: 2100 }],
     [0.62, { x: 420, y: -250, w: 2100 }],
-    [0.98, { x: 105, y: 20, w: 1120 }],
-    [1.72, { x: 105, y: 20, w: 1120 }],
+    [0.98, { x: 95, y: 20, w: 1320 }],
+    [1.72, { x: 95, y: 20, w: 1320 }],
     [1.98, { x: 310, y: -85, w: 1040 }],
     [2.72, { x: 310, y: -85, w: 1040 }],
     [2.98, { x: -165, y: 145, w: 1260 }],
