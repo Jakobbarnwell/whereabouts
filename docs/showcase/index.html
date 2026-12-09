@@ -38,7 +38,7 @@
   --accent-fg: #ffffff;
   --shade: rgba(0, 0, 0, 0.32);
   --m: clamp(20px, 5vw, 76px);
-  --col: min(44vw, 620px);
+  --col: min(46vw, 660px);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --rest: 0;
   color-scheme: light dark;
@@ -158,23 +158,23 @@ main { position: relative; z-index: 3; }
   align-items: center;
   padding: 96px var(--m) 72px;
 }
-.hero-in { width: calc(var(--col) - var(--m)); max-width: 560px; }
+.hero-in { width: calc(var(--col) - var(--m)); max-width: 600px; }
 .live .hero { -webkit-mask-image: linear-gradient(to bottom, transparent var(--cut, -99px), #000 calc(var(--cut, -99px) + 44px)); mask-image: linear-gradient(to bottom, transparent var(--cut, -99px), #000 calc(var(--cut, -99px) + 44px)); }
 .mark { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); margin-bottom: 28px; }
 .mark i { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, var(--bg) 0 26%, var(--ink) 29%); }
 h1 {
-  font-size: clamp(46px, 5.6vw, 90px);
-  line-height: 0.98;
+  font-size: clamp(38px, 4.4vw, 76px);
+  line-height: 1.04;
   font-weight: 500;
   letter-spacing: -0.04em;
   color: var(--ink);
-  text-wrap: balance;
 }
+.hl-lead { white-space: nowrap; }
 .sub { margin-top: 26px; font-size: clamp(20px, 1.7vw, 24px); color: var(--muted); letter-spacing: -0.01em; }
 
 .pick { display: inline-block; margin: 0; padding: 0; border: 0; border-radius: 0.14em; background: none; color: inherit; font: inherit; letter-spacing: inherit; line-height: inherit; text-align: inherit; white-space: nowrap; cursor: pointer; }
 .pick .ai { width: 0.7em; height: 0.7em; margin-right: 0.14em; vertical-align: -0.06em; fill: currentColor; transition: opacity 0.25s ease; }
-.pick-name { text-decoration: underline dashed rgba(var(--ink-rgb), 0.32); text-decoration-thickness: max(2px, 0.04em); text-underline-offset: 0.12em; transition: text-decoration-color 0.2s ease; }
+.pick-name { text-decoration: underline dashed rgba(var(--ink-rgb), 0.34); text-decoration-thickness: max(2px, 0.04em); text-underline-offset: 0.18em; text-decoration-skip-ink: auto; transition: text-decoration-color 0.2s ease; }
 .pick .chev { width: 0.32em; height: 0.32em; margin-left: 0.1em; vertical-align: 0.1em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; transition: transform 0.3s var(--ease), opacity 0.25s ease; }
 .pick:hover .pick-name, .pick[aria-expanded="true"] .pick-name { text-decoration-color: currentColor; }
 .pick:hover .chev, .pick[aria-expanded="true"] .chev { opacity: 1; }
@@ -593,7 +593,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   <header class="hero" id="top">
     <div class="hero-in">
       <p class="mark"><i></i>Whereabouts</p>
-      <h1>Let <button class="pick" type="button" data-agent-pick aria-describedby="pick-hint"><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span class="pick-name" data-agent-text="name">your dot</span><svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button> know where you are</h1>
+      <h1><span class="hl-lead">Let <button class="pick" type="button" data-agent-pick aria-describedby="pick-hint"><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span class="pick-name" data-agent-text="name">your dot</span><svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button></span> know where you are</h1>
       <span id="pick-hint" hidden>Choose your AI agent</span>
       <p class="sub">Free, open-source, and self-hosted.</p>
       <a class="btn" href="#install">Set it up</a>
@@ -813,9 +813,9 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   </div>
 </main>
 
-<script src="../assets/agent.js" defer></script>
-<script src="assets/ink-data.js" defer></script>
-<script src="assets/ink.js" defer></script>
-<script src="assets/site.js" defer></script>
+<script src="../assets/agent.js?v=3" defer></script>
+<script src="assets/ink-data.js?v=3" defer></script>
+<script src="assets/ink.js?v=3" defer></script>
+<script src="assets/site.js?v=3" defer></script>
 </body>
 </html>

@@ -477,7 +477,7 @@
       showCue(false);
       if (s !== null) window.scrollTo({ top: Math.round(s), behavior: reduced ? "auto" : "smooth" });
     });
-    armCue(reduced ? 400 : 1800);
+    armCue(reduced ? 300 : 700);
   }
 
   function onScroll() {

@@ -306,9 +306,10 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
 .foot a { color: var(--ink); text-decoration: none; }
 .foot a:hover { text-decoration: underline; }
 
+.hl-lead { white-space: nowrap; }
 .pick { display: inline-block; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; letter-spacing: inherit; line-height: inherit; text-align: inherit; white-space: nowrap; cursor: pointer; }
 .pick .ai { width: 0.78em; height: 0.78em; margin-right: 0.16em; vertical-align: -0.1em; fill: currentColor; }
-.pick-name { text-decoration: underline dashed color-mix(in srgb, currentColor 34%, transparent); text-decoration-thickness: max(2px, 0.045em); text-underline-offset: 0.13em; transition: text-decoration-color 140ms ease; }
+.pick-name { text-decoration: underline dashed color-mix(in srgb, currentColor 34%, transparent); text-decoration-thickness: max(2px, 0.045em); text-underline-offset: 0.18em; text-decoration-skip-ink: auto; transition: text-decoration-color 140ms ease; }
 .pick .chev { width: 0.36em; height: 0.36em; margin-left: 0.12em; vertical-align: 0.1em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; transition: transform 220ms var(--ease-out), opacity 140ms ease; }
 .pick:hover .pick-name, .pick[aria-expanded="true"] .pick-name { text-decoration-color: currentColor; }
 .pick:hover .chev, .pick[aria-expanded="true"] .chev { opacity: 1; }
@@ -391,7 +392,7 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
       Whereabouts
     </a>
     <div class="hero-copy">
-      <h1>Let <button class="pick" type="button" data-agent-pick aria-describedby="pick-hint"><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span class="pick-name" data-agent-text="name">your dot</span><svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button> know where you are</h1>
+      <h1><span class="hl-lead">Let <button class="pick" type="button" data-agent-pick aria-describedby="pick-hint"><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span class="pick-name" data-agent-text="name">your dot</span><svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button></span> know where you are</h1>
       <span id="pick-hint" hidden>Choose your AI agent</span>
       <p class="lede">Free, open-source, and self-hosted.</p>
       <div class="hero-actions">
@@ -745,7 +746,7 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
   </div>
 </footer>
 
-<script src="assets/agent.js" defer></script>
-<script src="assets/demo.js" defer></script>
+<script src="assets/agent.js?v=3" defer></script>
+<script src="assets/demo.js?v=3" defer></script>
 </body>
 </html>
