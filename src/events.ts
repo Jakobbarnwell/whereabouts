@@ -302,6 +302,140 @@ export async function deriveSubscriptionId(
   return `sub_${hash.slice(0, 24)}`;
 }
 
+async function postBearerWebhook(opts: {
+  url: string;
+  key: string;
+  body: string;
+  timeoutMs: number;
+}): Promise<Response> {
+  return fetch(opts.url, {
+    method: "POST",
+    redirect: "manual",
+    signal: AbortSignal.timeout(opts.timeoutMs),
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${opts.key}`,
+    },
+    body: opts.body,
+  });
+}
+
+export async function sendBearerWebhookTest(
+  env: Env,
+  rawUrl: string,
+  key: string,
+): Promise<{ ok: boolean; status?: number; error?: string }> {
+  const allowTestHttp = env.ALLOW_TEST_WEBHOOK_HTTP === "1";
+  let parsedUrl: string;
+  try {
+    parsedUrl = validateCallbackUrl(rawUrl, allowTestHttp).toString();
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Invalid webhook URL" };
+  }
+  const body = JSON.stringify({
+    eventId: `evt_test_${randomToken(10)}`,
+    name: "location.test",
+    timestamp: new Date().toISOString(),
+    data: { message: "Test ping from Whereabouts" },
+  });
+  try {
+    const res = await postBearerWebhook({ url: parsedUrl, key, body, timeoutMs: 8_000 });
+    if (res.status >= 300 && res.status < 400) {
+      return { ok: false, status: res.status, error: "Redirects are not allowed" };
+    }
+    return { ok: res.ok, status: res.status, ...(res.ok ? {} : { error: `HTTP ${res.status}` }) };
+  } catch (err) {
+    const isTimeout = err instanceof Error && err.name === "TimeoutError";
+    return { ok: false, error: isTimeout ? "Request timed out" : "Network error" };
+  }
+}
+
+export async function createBearerGeofence(
+  env: Env,
+  rawArgs: unknown,
+): Promise<{
+  id: string;
+  address: string;
+  label: string | null;
+  on: "enter" | "leave";
+  radius_m: number;
+  state: "inside" | "outside";
+}> {
+  const config = await getConfig(env.DB);
+  if (!config?.pushWebhookUrl || !config.pushWebhookKey) {
+    throw new McpEventError(
+      -32602,
+      "Push webhook is not configured. Add your Grok Bot webhook URL and Bearer key on /setup first.",
+    );
+  }
+  const def = EVENT_MAP.get("location.geofence")!;
+  const args = parseEventArguments(def, rawArgs);
+  const allowTestHttp = env.ALLOW_TEST_WEBHOOK_HTTP === "1";
+  const callbackUrl = validateCallbackUrl(config.pushWebhookUrl, allowTestHttp).toString();
+  const hash = await sha256Hex(canonicalJson(["push:webhook", "location.geofence", args]));
+  const id = `push_geo_${hash.slice(0, 20)}`;
+
+  const existing = await env.DB.prepare(
+    `SELECT geofence_json FROM event_subscriptions WHERE id = ? AND delivery_mode = 'bearer_webhook'`,
+  )
+    .bind(id)
+    .first<{ geofence_json: string | null }>();
+  if (existing?.geofence_json) {
+    const gf = JSON.parse(existing.geofence_json) as GeofenceTarget;
+    return {
+      id,
+      address: gf.address,
+      label: gf.label,
+      on: gf.on,
+      radius_m: gf.radiusM,
+      state: gf.state.status,
+    };
+  }
+
+  const address = String(args.address).trim();
+  const resolved = await forwardGeocode(env, address);
+  if (!resolved) {
+    throw new McpEventError(-32602, `Could not geocode address: ${address}`);
+  }
+  const radiusM =
+    typeof args.radius_m === "number" ? args.radius_m : DEFAULT_GEOFENCE_RADIUS_M;
+  const latest = await getLatestPing(env.DB);
+  const isInside =
+    latest != null && haversineMeters(latest.lat, latest.lon, resolved.lat, resolved.lon) <= radiusM;
+  const geofence: GeofenceTarget = {
+    address,
+    label: typeof args.label === "string" && args.label.trim() ? args.label.trim() : null,
+    lat: resolved.lat,
+    lon: resolved.lon,
+    radiusM,
+    on: args.on as "enter" | "leave",
+    state: isInside ? { status: "inside" } : { status: "outside" },
+  };
+  const nowIso = new Date().toISOString();
+
+  await env.DB.prepare(
+    `INSERT INTO event_subscriptions
+       (id, principal, delivery_mode, event_name, arguments_json, callback_url, secret, prev_secret, prev_secret_until, refresh_before, geofence_json, state_version, created_at, updated_at)
+     VALUES (?, 'push:webhook', 'bearer_webhook', 'location.geofence', ?, ?, ?, NULL, NULL, NULL, ?, 0, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       callback_url = excluded.callback_url,
+       secret = excluded.secret,
+       updated_at = excluded.updated_at`,
+  )
+    .bind(id, canonicalJson(args), callbackUrl, config.pushWebhookKey, JSON.stringify(geofence), nowIso, nowIso)
+    .run();
+
+  await markOnboardingCompleted(env.DB);
+  return {
+    id,
+    address: geofence.address,
+    label: geofence.label,
+    on: geofence.on,
+    radius_m: geofence.radiusM,
+    state: geofence.state.status,
+  };
+}
+
 async function postSignedWebhook(opts: {
   url: string;
   subscriptionId: string;
@@ -589,13 +723,21 @@ async function deliverSingleEvent(
   const allowTestHttp = env.ALLOW_TEST_WEBHOOK_HTTP === "1";
   validateCallbackUrl(sub.callbackUrl, allowTestHttp);
 
-  const body = JSON.stringify({
-    eventId: event.eventId,
-    name: event.name,
-    timestamp: event.timestamp,
-    data: event.data,
-    cursor: null,
-  });
+  const body =
+    sub.deliveryMode === "bearer_webhook"
+      ? JSON.stringify({
+          eventId: event.eventId,
+          name: event.name,
+          timestamp: event.timestamp,
+          data: event.data,
+        })
+      : JSON.stringify({
+          eventId: event.eventId,
+          name: event.name,
+          timestamp: event.timestamp,
+          data: event.data,
+          cursor: null,
+        });
   if (new TextEncoder().encode(body).byteLength > MAX_EVENT_BYTES) {
     return false;
   }
@@ -608,14 +750,22 @@ async function deliverSingleEvent(
   const maxAttempts = 3;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      const res = await postSignedWebhook({
-        url: sub.callbackUrl,
-        subscriptionId: sub.id,
-        secrets,
-        webhookId: event.eventId,
-        body,
-        timeoutMs: 10_000,
-      });
+      const res =
+        sub.deliveryMode === "bearer_webhook"
+          ? await postBearerWebhook({
+              url: sub.callbackUrl,
+              key: sub.secret,
+              body,
+              timeoutMs: 10_000,
+            })
+          : await postSignedWebhook({
+              url: sub.callbackUrl,
+              subscriptionId: sub.id,
+              secrets,
+              webhookId: event.eventId,
+              body,
+              timeoutMs: 10_000,
+            });
       if (res.status >= 300 && res.status < 400) return false;
       if (res.ok) return true;
       if (res.status === 410) {

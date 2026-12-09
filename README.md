@@ -1,6 +1,6 @@
 # Whereabouts
 
-Self-hosted live location MCP server for ChatGPT Dot on Cloudflare Workers Free (no credit card required), working on Android and iOS.
+Self-hosted live location MCP server for ChatGPT Dot and Grok Bot on Cloudflare Workers Free (no credit card required), working on Android and iOS.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Jakobbarnwell/whereabouts)
 
@@ -8,9 +8,9 @@ Self-hosted live location MCP server for ChatGPT Dot on Cloudflare Workers Free 
 
 ## Capabilities
 
-- **`user_location` (read-only tool):** Returns semantic whereabouts (`neighborhood`, `street`, `city`, `country`, `timezone`, `local_time`, `dwell_minutes`, `motion`) plus optional stop history and `country_days`. Raw coordinates are omitted unless Dot explicitly passes `include_coordinates: true` in Normal mode.
-- **`location.visit` (MCP Event):** Fires once on `arrived` after settling for `min_dwell_minutes` (default 10m) or immediately on crossing into a new country, once on `departed` (>200m), and optionally rate-limited `moving` updates. Backed by a 5-minute Cloudflare Cron Trigger so arrivals still settle when phone stop-detection sleeps.
-- **`location.geofence` (MCP Event):** The subscription itself is the geofence (`{ address, on: "enter" | "leave", radius_m, label }`). Geocoded once on subscribe, evaluated with a 35m exit buffer, and removed automatically on unsubscribe.
+- **`user_location` (read-only tool):** Returns semantic whereabouts (`neighborhood`, `street`, `city`, `country`, `timezone`, `local_time`, `dwell_minutes`, `motion`) plus optional stop history and `country_days`. Raw coordinates are omitted unless explicitly requested with `include_coordinates: true` in Normal mode.
+- **`location.visit` (MCP Event & Push Webhook):** Fires once on `arrived` after settling for `min_dwell_minutes` (default 10m) or immediately on crossing into a new country, once on `departed` (>200m), and optionally rate-limited `moving` updates. Backed by a 5-minute Cloudflare Cron Trigger so arrivals still settle when phone stop-detection sleeps.
+- **`location.geofence` (MCP Event) / `watch_place` (Push Webhook tools):** Block-level proximity triggers around an address (`{ address, on: "enter" | "leave", radius_m, label }`). Geocoded once on create and evaluated with a 35m exit buffer. For ChatGPT Dot, the MCP Event subscription itself is the geofence (`user_location` stays the only tool). When a Grok Bot push webhook is configured on `/setup`, `watch_place`, `list_watched_places`, and `unwatch_place` are also exposed.
 
 ## Setup
 
@@ -19,9 +19,9 @@ Self-hosted live location MCP server for ChatGPT Dot on Cloudflare Workers Free 
 3. Pair your phone on `/setup`:
    - **Traccar Client (Android & iOS, recommended):** Install Traccar Client, tap the QR icon, scan the code on `/setup`, and enable tracking.
    - **Also supported:** OwnTracks (QR / `.otrc`), Overland, iOS Shortcuts, and Tasker / MacroDroid.
-4. Connect to ChatGPT Dot:
-   - In a web browser (not the mobile app), open [chatgpt.com/plugins](https://chatgpt.com/plugins) -> **+** -> **Add custom MCP server**.
-   - Paste `https://<your-worker>.workers.dev/mcp`, pick **OAuth**, approve with your passphrase, create the plugin, and install it (or use the `/mcp/<token>` URL with **No authentication**). Your Dot shares installed plugins automatically.
+4. Connect your agent:
+   - **ChatGPT Dot:** In a web browser (not the mobile app), open [chatgpt.com/plugins](https://chatgpt.com/plugins) -> **+** -> **Add custom MCP server**. Paste `https://<your-worker>.workers.dev/mcp`, pick **OAuth**, approve with your passphrase, create the plugin, and install it (or use `/mcp/<token>` with **No authentication**). Your Dot shares installed plugins automatically.
+   - **Grok Bot:** Ask Grok Bot in a private chat to add `https://<your-worker>.workers.dev/mcp` as a custom connector (or add it under **Connect apps -> Add a custom connector** on desktop / [grok.com/connectors](https://grok.com/connectors)). For proactive nudges and place reminders, create a Grok Bot routine with a **Webhook trigger**, save it as Active, and paste its URL and Bearer key under **Push webhook (Grok Bot)** on `/setup`.
 
 ## Privacy and security
 

@@ -2,6 +2,7 @@ import { fromBase64, signSessionToken, timingSafeEqualStr, verifySessionToken } 
 import {
   AlreadyClaimedError,
   claimInstance,
+  clearPushWebhook,
   deleteSubscriptionById,
   ensureSchema,
   getConfig,
@@ -10,10 +11,11 @@ import {
   listActiveSubscriptions,
   markOnboardingCompleted,
   rotateTokens,
+  savePushWebhook,
   setSharingMode,
   verifyPassphrase,
 } from "./db";
-import { dispatchEvents } from "./events";
+import { McpEventError, dispatchEvents, sendBearerWebhookTest, validateCallbackUrl } from "./events";
 import { evaluateVisitCronTick, ingestPing, parsePingPayload } from "./geo";
 import { buildUserLocationPayload, handleMcpRequest } from "./mcp";
 import {
@@ -316,6 +318,11 @@ export default {
         listActiveSubscriptions(env.DB),
         buildUserLocationPayload(env, config.sharingMode),
       ]);
+      const pushWebhook = {
+        configured: Boolean(config.pushWebhookUrl && config.pushWebhookKey),
+        url: config.pushWebhookUrl,
+        watchVisits: subscriptions.some((s) => s.id === "push_visit"),
+      };
       return html(
         renderSetupPage({
           origin: url.origin,
@@ -328,6 +335,7 @@ export default {
           onboardingCompleted: config.onboardingCompletedAt != null,
           subscriptions,
           dotPreview,
+          pushWebhook,
           forceGuide: url.searchParams.get("guide") === "1",
         }),
       );
@@ -359,6 +367,11 @@ export default {
         subscriptionCount: subscriptions.length,
         subscriptions: subscriptions.map((s) => ({ id: s.id, ...describeSubscription(s) })),
         dotPreview,
+        pushWebhook: {
+          configured: Boolean(config.pushWebhookUrl && config.pushWebhookKey),
+          url: config.pushWebhookUrl,
+          watchVisits: subscriptions.some((s) => s.id === "push_visit"),
+        },
       });
     }
 
@@ -388,6 +401,46 @@ export default {
       if (!deleted) return noStoreJson({ error: "subscription_not_found" }, 404);
       await markOnboardingCompleted(env.DB);
       return noStoreJson({ ok: true });
+    }
+
+    if (path === "/api/push-webhook" && request.method === "POST") {
+      const body = (await request.json().catch(() => ({}))) as {
+        url?: unknown;
+        key?: unknown;
+        watchVisits?: unknown;
+      };
+      const rawUrl = typeof body.url === "string" ? body.url.trim() : "";
+      if (!rawUrl) return noStoreJson({ error: "Webhook URL is required" }, 400);
+      const allowTestHttp = env.ALLOW_TEST_WEBHOOK_HTTP === "1";
+      let normalizedUrl: string;
+      try {
+        normalizedUrl = validateCallbackUrl(rawUrl, allowTestHttp).toString();
+      } catch (err) {
+        const msg = err instanceof McpEventError ? err.message : "Invalid webhook URL";
+        return noStoreJson({ error: msg }, 400);
+      }
+      const suppliedKey = typeof body.key === "string" ? body.key.trim() : "";
+      const effectiveKey =
+        suppliedKey || (config.pushWebhookUrl === normalizedUrl && config.pushWebhookKey ? config.pushWebhookKey : "");
+      if (!effectiveKey) {
+        return noStoreJson({ error: "Bearer key is required" }, 400);
+      }
+      const watchVisits = body.watchVisits !== false;
+      await savePushWebhook(env.DB, { url: normalizedUrl, key: effectiveKey, watchVisits });
+      return noStoreJson({ ok: true, configured: true, url: normalizedUrl, watchVisits });
+    }
+
+    if (path === "/api/push-webhook/test" && request.method === "POST") {
+      if (!config.pushWebhookUrl || !config.pushWebhookKey) {
+        return noStoreJson({ error: "No push webhook configured" }, 400);
+      }
+      const res = await sendBearerWebhookTest(env, config.pushWebhookUrl, config.pushWebhookKey);
+      return noStoreJson(res, res.ok ? 200 : 502);
+    }
+
+    if (path === "/api/push-webhook" && request.method === "DELETE") {
+      await clearPushWebhook(env.DB);
+      return noStoreJson({ ok: true, configured: false });
     }
 
     if (path === "/api/complete-setup" && request.method === "POST") {

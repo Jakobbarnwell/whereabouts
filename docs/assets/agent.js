@@ -13,48 +13,42 @@
       secret: "Paste it into ChatGPT on the web and pick <strong>No authentication</strong>."
     },
     {
-      key: "grok", icon: "grok", menu: "Grok Bot", by: "Grok",
+      key: "grok", icon: "grok", menu: "Grok Bot", by: "Grok", events: true,
       name: "Grok Bot", Name: "Grok Bot", my: "Grok Bot", label: "Grok Bot", app: "Grok Bot", need: "Grok Bot",
-      step: "Ask Grok Bot in a private chat to add your page's address with <code>/mcp</code> on the end as a custom connector — or add it under <strong>Connect apps → Add a custom connector</strong> (Remote HTTPS) in the desktop app or at <strong>grok.com/connectors</strong>, then sign in with your passphrase.",
-      note: "Asking where you are works today. Speaking up on its own (like at the parcel shop) needs MCP Events, which Grok Bot doesn't support yet — currently only ChatGPT Dot does.",
+      step: "Ask Grok Bot in a private chat to add your page's address with <code>/mcp</code> on the end as a custom connector (or add it under <strong>Connect apps → Add a custom connector</strong> on desktop or <strong>grok.com/connectors</strong>). For proactive nudges and place reminders, create a Grok Bot routine with a <strong>Webhook trigger</strong>, save it as Active, and paste its URL and Bearer key under <strong>Push webhook (Grok Bot)</strong> on your Whereabouts page.",
+      note: "",
       link: ["https://grok.com/connectors", "Open Grok connectors"],
       secret: "Add it in Grok Bot with no sign-in."
     },
     {
-      key: "duet", icon: "claude", menu: "Duet", by: "Claude",
-      name: "Duet", Name: "Duet", my: "Duet", label: "Duet", app: "Claude", need: "Claude",
-      step: "In a web browser on <strong>claude.ai</strong> (not the Duet mobile app), open <strong>Customize → Connectors</strong> and choose <strong>Add custom connector</strong>. Paste your page's address with <code>/mcp</code> on the end and sign in with your passphrase — Duet inherits it automatically.",
-      note: "Asking where you are works today. Speaking up on its own (like at the parcel shop) needs MCP Events, which Duet doesn't support yet — currently only ChatGPT Dot does.",
-      link: ["https://claude.ai/settings/connectors", "Open Claude connectors"],
-      secret: "Add it as a custom connector on claude.ai with no sign-in."
+      key: "duet", icon: "claude", menu: "Duet", by: "Claude", disabled: true,
+      reason: "Claude Duet doesn't support inbound webhooks or MCP Events yet, so Whereabouts can't wake it up proactively."
     },
     {
-      key: "muse", icon: "meta", menu: "Muse", by: "Meta",
-      name: "Muse", Name: "Muse", my: "Muse", label: "Muse", app: "Muse", need: "Muse",
-      step: "Ask Muse in chat to add your page's address with <code>/mcp</code> on the end as a custom connector, then complete the sign-in prompt with your passphrase.",
-      note: "Asking where you are works today. Speaking up on its own (like at the parcel shop) needs MCP Events, which Muse doesn't support yet — currently only ChatGPT Dot does.",
-      secret: "Share it with Muse in chat instead."
+      key: "muse", icon: "meta", menu: "Muse", by: "Meta", disabled: true,
+      reason: "Meta Muse doesn't support inbound webhooks or MCP Events yet, so Whereabouts can't wake it up proactively."
     },
     {
       key: "agent", icon: "mcp", menu: "Any AI agent", by: "MCP",
       name: "your AI agent", Name: "Your AI agent", my: "my AI agent", label: "Your agent", app: "your AI agent", need: "an AI agent that supports MCP",
       step: "Add your page's address with <code>/mcp</code> on the end as a remote MCP server (Streamable HTTP) in your agent's settings, then sign in with OAuth 2.1 and your passphrase.",
-      note: "Asking where you are works in every MCP agent. Speaking up on its own (like at the parcel shop) uses MCP Events, which currently works in ChatGPT Dot.",
+      note: "Asking where you are works in every MCP agent. Speaking up on its own works in ChatGPT Dot (MCP Events) and Grok Bot (Webhook trigger).",
       secret: "Use it as the server address with no sign-in."
     }
   ];
-  AGENTS.forEach(function (a) {
+  var ACTIVE_AGENTS = AGENTS.filter(function (a) { return !a.disabled; });
+  ACTIVE_AGENTS.forEach(function (a) {
     a.secret = "Open <em>Alternative: Secret URL</em> on your Whereabouts page and copy that link. " + a.secret;
   });
 
   var root = document.documentElement;
   var pick = document.querySelector("[data-agent-pick]");
-  var current = AGENTS[0];
+  var current = ACTIVE_AGENTS[0];
   var locked = false, hovered = false;
   var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   function all(sel, el) { return Array.prototype.slice.call((el || document).querySelectorAll(sel)); }
-  function find(key) { return AGENTS.filter(function (a) { return a.key === key; })[0]; }
+  function find(key) { return ACTIVE_AGENTS.filter(function (a) { return a.key === key; })[0]; }
   function stored() {
     try { return find(localStorage.getItem(KEY)); } catch (e) { return null; }
   }
@@ -104,14 +98,33 @@
     AGENTS.forEach(function (a) {
       var o = document.createElement("button");
       o.type = "button";
-      o.className = "agent-opt";
+      o.className = "agent-opt" + (a.disabled ? " is-disabled" : "");
       o.tabIndex = -1;
       o.setAttribute("role", "menuitemradio");
       o.setAttribute("data-key", a.key);
+      if (a.disabled) {
+        o.setAttribute("aria-disabled", "true");
+        o.setAttribute("aria-checked", "false");
+      }
       o.innerHTML = '<svg class="opt-ic" aria-hidden="true"><use href="#ai-' + a.icon + '"/></svg><span class="opt-name"></span><span class="opt-by"></span><svg class="opt-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
       o.querySelector(".opt-name").textContent = a.menu;
-      o.querySelector(".opt-by").textContent = a.by;
-      o.addEventListener("click", function () {
+      o.querySelector(".opt-by").textContent = a.disabled ? "Soon" : a.by;
+      if (a.disabled && a.reason) {
+        var tip = document.createElement("span");
+        tip.className = "opt-tip";
+        tip.id = "agent-tip-" + a.key;
+        tip.setAttribute("role", "tooltip");
+        tip.textContent = a.reason;
+        o.setAttribute("aria-describedby", tip.id);
+        o.appendChild(tip);
+      }
+      o.addEventListener("click", function (e) {
+        if (a.disabled) {
+          e.preventDefault();
+          all(".agent-opt.tip-open", menu).forEach(function (el) { if (el !== o) el.classList.remove("tip-open"); });
+          o.classList.toggle("tip-open");
+          return;
+        }
         locked = true;
         store(a);
         apply(a, true);
@@ -150,6 +163,7 @@
   }
   function close(refocus) {
     if (!isOpen()) return;
+    all(".agent-opt.tip-open", menu).forEach(function (el) { el.classList.remove("tip-open"); });
     menu.hidden = true;
     pick.setAttribute("aria-expanded", "false");
     if (refocus) pick.focus();
@@ -192,8 +206,8 @@
       if (locked || isOpen() || hovered || document.hidden || reducedMotion.matches) return;
       if (document.activeElement === pick) return;
       if ((window.scrollY || window.pageYOffset || 0) >= Math.min(window.innerHeight * 0.45, 320)) return;
-      var i = AGENTS.indexOf(current);
-      apply(AGENTS[(i + 1) % AGENTS.length], true);
+      var i = ACTIVE_AGENTS.indexOf(current);
+      apply(ACTIVE_AGENTS[(i + 1) % ACTIVE_AGENTS.length], true);
     }, 2000);
   }
 })();

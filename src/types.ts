@@ -2,6 +2,8 @@ export type SharingMode = "normal" | "coarse" | "paused";
 
 export type GeofenceTrigger = "enter" | "leave";
 
+export type DeliveryMode = "mcp_webhook" | "bearer_webhook";
+
 export type GeofenceState = { status: "outside" } | { status: "inside" };
 
 export interface GeoPlaceContext {
@@ -65,6 +67,8 @@ export interface AppConfig {
   sharingMode: SharingMode;
   lastMcpSeenAt: string | null;
   onboardingCompletedAt: string | null;
+  pushWebhookUrl: string | null;
+  pushWebhookKey: string | null;
   createdAt: string;
 }
 
@@ -132,6 +136,7 @@ export interface GeofenceTarget {
 interface SubscriptionBase {
   id: string;
   principal: string;
+  deliveryMode: DeliveryMode;
   argumentsJson: string;
   callbackUrl: string;
   secret: string;

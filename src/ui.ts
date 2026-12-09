@@ -418,12 +418,13 @@ export function buildTraccarQrPayload(origin: string, pingToken: string): string
 }
 
 export function describeSubscription(sub: EventSubscription): { title: string; detail: string } {
+  const prefix = sub.deliveryMode === "bearer_webhook" ? "Push webhook · " : "";
   if (sub.eventName === "location.geofence") {
     const verb = sub.geofence.on === "enter" ? "Enter" : "Leave";
     const name = sub.geofence.label ?? sub.geofence.address;
     return {
       title: `${verb} within ${sub.geofence.radiusM}m of ${name}`,
-      detail: sub.geofence.label ? sub.geofence.address : "location.geofence",
+      detail: `${prefix}${sub.geofence.label ? sub.geofence.address : "location.geofence"}`,
     };
   }
   let args: { min_dwell_minutes?: number; country_only?: boolean; include_moving?: boolean } = {};
@@ -431,12 +432,12 @@ export function describeSubscription(sub: EventSubscription): { title: string; d
     args = JSON.parse(sub.argumentsJson);
   } catch {}
   if (args.country_only) {
-    return { title: "Country arrivals", detail: "location.visit · country only" };
+    return { title: "Country arrivals", detail: `${prefix}location.visit · country only` };
   }
   const dwell = args.min_dwell_minutes ?? 10;
   return {
     title: "Silent arrival & departure nudges",
-    detail: `location.visit · ${dwell}m dwell${args.include_moving ? " · +moving check-ins" : ""}`,
+    detail: `${prefix}location.visit · ${dwell}m dwell${args.include_moving ? " · +moving check-ins" : ""}`,
   };
 }
 
@@ -469,6 +470,7 @@ export function renderSetupPage(opts: {
   onboardingCompleted: boolean;
   subscriptions: EventSubscription[];
   dotPreview: Record<string, unknown>;
+  pushWebhook: { configured: boolean; url: string | null; watchVisits: boolean };
   forceGuide?: boolean;
 }): string {
   const traccarQr = renderSVG(buildTraccarQrPayload(opts.origin, opts.pingToken), {
@@ -665,6 +667,7 @@ export function renderSetupPage(opts: {
             <button class="btn" type="button" onclick="copyText('mcp-secret', this)">Copy</button>
           </div>
         </details>
+        <p class="meta" style="margin-top:12px;margin-bottom:0">Using <strong>Grok Bot</strong>? Connect the MCP URL above, then add your Grok Bot webhook trigger in <strong>Push webhook (Grok Bot)</strong> below for proactive nudges and place reminders.</p>
       </div>
 
       <div class="card ${initialStep === 3 ? "" : "hidden"}" id="step-3">
@@ -678,6 +681,28 @@ export function renderSetupPage(opts: {
         ${promptsHtml}
       </div>
     </section>
+
+    <div class="card">
+      <details id="push-webhook-box" ${opts.pushWebhook.configured ? "open" : ""}>
+        <summary style="margin-top:0">Push webhook (Grok Bot)${opts.pushWebhook.configured ? " · Active" : ""}</summary>
+        <p style="margin-top:10px">Create a routine in <strong>Grok Bot</strong> with a <strong>Webhook trigger</strong>, save it as Active, and paste its URL and Bearer key (shown in the Grok Bot desktop app). Once saved, Whereabouts pushes visit events and enables <code>watch_place</code> reminders for Grok Bot.</p>
+        <label for="push-url">Webhook URL</label>
+        <input id="push-url" type="url" placeholder="https://..." value="${esc(opts.pushWebhook.url ?? "")}" autocomplete="off">
+        <label for="push-key" style="margin-top:10px">Bearer key${opts.pushWebhook.configured ? " (saved — leave blank to keep)" : ""}</label>
+        <input id="push-key" type="password" placeholder="${opts.pushWebhook.configured ? "Saved" : "Paste Bearer key"}" autocomplete="new-password">
+        <label style="display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--fg);cursor:pointer">
+          <input id="push-visits" type="checkbox" style="width:auto" ${opts.pushWebhook.configured ? (opts.pushWebhook.watchVisits ? "checked" : "") : "checked"}>
+          Send arrival, departure &amp; country-change updates
+        </label>
+        <div class="actions">
+          <button class="btn primary" type="button" onclick="savePushWebhook()">Save webhook</button>
+          <button class="btn" type="button" id="push-test-btn" onclick="testPushWebhook()" ${opts.pushWebhook.configured ? "" : "disabled"}>Send test</button>
+          <button class="btn danger" type="button" id="push-remove-btn" onclick="removePushWebhook()" ${opts.pushWebhook.configured ? "" : "disabled"}>Remove</button>
+        </div>
+        <div id="push-msg" class="meta" style="margin-top:10px"></div>
+        <div id="push-error" class="error hidden"></div>
+      </details>
+    </div>
 
     <div class="card">
       <div class="topbar">
@@ -868,6 +893,80 @@ export function renderSetupPage(opts: {
           pendingDeletes.delete(id);
           renderSubscriptions(knownSubs);
           showSubsError(err && err.message ? err.message : 'Could not stop listener. Try again.');
+        }
+      }
+
+      function showPushFeedback(msg, isError) {
+        const msgEl = document.getElementById('push-msg');
+        const errEl = document.getElementById('push-error');
+        if (isError) {
+          msgEl.textContent = '';
+          errEl.textContent = msg;
+          errEl.classList.remove('hidden');
+        } else {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+          msgEl.textContent = msg;
+        }
+      }
+
+      async function savePushWebhook() {
+        const url = document.getElementById('push-url').value.trim();
+        const key = document.getElementById('push-key').value.trim();
+        const watchVisits = document.getElementById('push-visits').checked;
+        showPushFeedback('Saving...', false);
+        try {
+          const res = await fetch('/api/push-webhook', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url, key, watchVisits })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || ('Save failed (HTTP ' + res.status + ').'));
+          document.getElementById('push-key').value = '';
+          document.getElementById('push-key').placeholder = 'Saved';
+          document.getElementById('push-test-btn').disabled = false;
+          document.getElementById('push-remove-btn').disabled = false;
+          showPushFeedback('Push webhook saved.', false);
+          refreshStatus();
+        } catch (err) {
+          showPushFeedback(err && err.message ? err.message : 'Could not save webhook.', true);
+        }
+      }
+
+      async function testPushWebhook() {
+        const btn = document.getElementById('push-test-btn');
+        btn.disabled = true;
+        showPushFeedback('Sending test ping...', false);
+        try {
+          const res = await fetch('/api/push-webhook/test', { method: 'POST' });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            throw new Error(data.error || ('Test failed (HTTP ' + (data.status || res.status) + ').'));
+          }
+          showPushFeedback('Test ping accepted (HTTP ' + data.status + ').', false);
+        } catch (err) {
+          showPushFeedback(err && err.message ? err.message : 'Test ping failed.', true);
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function removePushWebhook() {
+        if (!confirm('Remove the push webhook and its watched places?')) return;
+        showPushFeedback('Removing...', false);
+        try {
+          const res = await fetch('/api/push-webhook', { method: 'DELETE' });
+          if (!res.ok) throw new Error('Remove failed (HTTP ' + res.status + ').');
+          document.getElementById('push-url').value = '';
+          document.getElementById('push-key').value = '';
+          document.getElementById('push-key').placeholder = 'Paste Bearer key';
+          document.getElementById('push-test-btn').disabled = true;
+          document.getElementById('push-remove-btn').disabled = true;
+          showPushFeedback('Push webhook removed.', false);
+          refreshStatus();
+        } catch (err) {
+          showPushFeedback(err && err.message ? err.message : 'Could not remove webhook.', true);
         }
       }
 

@@ -229,6 +229,15 @@ h1 {
 .opt-by { font-size: 14px; font-weight: 400; color: var(--muted); }
 .opt-check { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
 .agent-opt[aria-checked="true"] .opt-check { opacity: 1; }
+.agent-opt { position: relative; }
+.agent-opt.is-disabled { color: var(--muted); cursor: not-allowed; }
+.agent-opt.is-disabled .opt-ic, .agent-opt.is-disabled .opt-name, .agent-opt.is-disabled .opt-by { opacity: 0.42; }
+.agent-opt.is-disabled:hover { background: transparent; }
+.agent-opt.is-disabled:hover, .agent-opt.is-disabled:focus-visible, .agent-opt.is-disabled.tip-open { z-index: 60; }
+.opt-tip { position: absolute; left: calc(100% + 14px); top: 50%; width: 248px; padding: 10px 13px; border-radius: 12px; font-size: 13px; font-weight: 400; line-height: 1.4; letter-spacing: 0; color: var(--bg); background: var(--ink); box-shadow: 0 14px 32px -10px var(--shade); pointer-events: none; opacity: 0; transform: translate(-4px, -50%); transition: opacity 0.16s ease, transform 0.18s ease; }
+.opt-tip::after { content: ""; position: absolute; right: 100%; top: 50%; margin-top: -5px; border: 5px solid transparent; border-right-color: var(--ink); }
+.agent-opt.is-disabled:hover .opt-tip, .agent-opt.is-disabled:focus-visible .opt-tip, .agent-opt.is-disabled.tip-open .opt-tip { opacity: 1; transform: translate(0, -50%); }
+@media (max-width: 639px) { .opt-tip { left: 4px; right: 4px; width: auto; top: auto; bottom: calc(100% + 6px); transform: translateY(4px); } .opt-tip::after { right: auto; left: 24px; top: 100%; margin-top: 0; border-right-color: transparent; border-top-color: var(--ink); } .agent-opt.is-disabled:hover .opt-tip, .agent-opt.is-disabled:focus-visible .opt-tip, .agent-opt.is-disabled.tip-open .opt-tip { transform: none; } }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-6px) scale(0.96); } }
 
 .btn {
@@ -901,7 +910,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
       <div class="faq">
         <details name="faq">
           <summary>Which AI agents does it work with?</summary>
-          <p>Any AI agent that can add a custom remote MCP server, including ChatGPT Dot, Grok Bot, Claude Duet and Meta Muse. Asking where you are works in all of them. Speaking up on its own when you arrive somewhere or leave an area uses MCP Events — today that works in ChatGPT Dot, while Grok Bot, Duet and Muse are ask-only until they add MCP Events.</p>
+          <p>Full proactive support — both asking where you are and speaking up on its own when you arrive somewhere or cross a reminder area — works today with ChatGPT Dot (via MCP Events) and Grok Bot (via MCP plus Grok Bot's Webhook trigger). Asking where you are works with any AI agent that supports custom remote MCP servers. Claude Duet and Meta Muse are greyed out for now because neither supports inbound webhooks or MCP Events yet, so Whereabouts can't wake them up proactively; we'll enable them as soon as they do.</p>
         </details>
         <details name="faq">
           <summary>What does <span data-agent-text="my">my Dot</span> see?</summary>
@@ -957,7 +966,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   </div>
 </main>
 
-<script src="../../assets/agent.js?v=8" defer></script>
+<script src="../../assets/agent.js?v=9" defer></script>
 <script src="../assets/ink-data.js?v=6" defer></script>
 <script src="../assets/ink.js?v=13" defer></script>
 <script src="site.js?v=13" defer></script>

@@ -29,6 +29,8 @@ const SCHEMA_STATEMENTS = [
     sharing_mode TEXT NOT NULL DEFAULT 'normal',
     last_mcp_seen_at TEXT,
     onboarding_completed_at TEXT,
+    push_webhook_url TEXT,
+    push_webhook_key TEXT,
     created_at TEXT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS pings (
@@ -77,6 +79,7 @@ const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS event_subscriptions (
     id TEXT PRIMARY KEY,
     principal TEXT NOT NULL,
+    delivery_mode TEXT NOT NULL DEFAULT 'mcp_webhook',
     event_name TEXT NOT NULL,
     arguments_json TEXT NOT NULL,
     callback_url TEXT NOT NULL,
@@ -137,10 +140,17 @@ export async function ensureSchema(db: D1Database): Promise<void> {
   if (schemaInitialized) return;
   await db.batch(SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)));
 
-  try {
-    await db.prepare(`ALTER TABLE app_config ADD COLUMN onboarding_completed_at TEXT`).run();
-  } catch {
-
+  const alterStatements = [
+    `ALTER TABLE app_config ADD COLUMN onboarding_completed_at TEXT`,
+    `ALTER TABLE app_config ADD COLUMN push_webhook_url TEXT`,
+    `ALTER TABLE app_config ADD COLUMN push_webhook_key TEXT`,
+    `ALTER TABLE event_subscriptions ADD COLUMN delivery_mode TEXT NOT NULL DEFAULT 'mcp_webhook'`,
+  ];
+  for (const sql of alterStatements) {
+    try {
+      await db.prepare(sql).run();
+    } catch {
+    }
   }
 
   await db
@@ -161,7 +171,7 @@ export async function getConfig(db: D1Database): Promise<AppConfig | null> {
   await ensureSchema(db);
   const row = await db
     .prepare(
-      `SELECT password_hash, password_salt, session_secret, ping_token, mcp_token, sharing_mode, last_mcp_seen_at, onboarding_completed_at, created_at
+      `SELECT password_hash, password_salt, session_secret, ping_token, mcp_token, sharing_mode, last_mcp_seen_at, onboarding_completed_at, push_webhook_url, push_webhook_key, created_at
        FROM app_config WHERE id = 1`,
     )
     .first<Record<string, string | null>>();
@@ -175,6 +185,8 @@ export async function getConfig(db: D1Database): Promise<AppConfig | null> {
     sharingMode: row.sharing_mode as SharingMode,
     lastMcpSeenAt: row.last_mcp_seen_at ?? null,
     onboardingCompletedAt: row.onboarding_completed_at ?? null,
+    pushWebhookUrl: row.push_webhook_url ?? null,
+    pushWebhookKey: row.push_webhook_key ?? null,
     createdAt: row.created_at!,
   };
 }
@@ -190,8 +202,8 @@ export async function claimInstance(db: D1Database, passphrase: string): Promise
 
   const res = await db
     .prepare(
-      `INSERT OR IGNORE INTO app_config (id, password_hash, password_salt, session_secret, ping_token, mcp_token, sharing_mode, last_mcp_seen_at, onboarding_completed_at, created_at)
-       VALUES (1, ?, ?, ?, ?, ?, 'normal', NULL, NULL, ?)`,
+      `INSERT OR IGNORE INTO app_config (id, password_hash, password_salt, session_secret, ping_token, mcp_token, sharing_mode, last_mcp_seen_at, onboarding_completed_at, push_webhook_url, push_webhook_key, created_at)
+       VALUES (1, ?, ?, ?, ?, ?, 'normal', NULL, NULL, NULL, NULL, ?)`,
     )
     .bind(passwordHash, salt, sessionSecret, pingToken, mcpToken, createdAt)
     .run();
@@ -209,6 +221,8 @@ export async function claimInstance(db: D1Database, passphrase: string): Promise
     sharingMode: "normal",
     lastMcpSeenAt: null,
     onboardingCompletedAt: null,
+    pushWebhookUrl: null,
+    pushWebhookKey: null,
     createdAt,
   };
 }
@@ -253,9 +267,91 @@ export async function rotateTokens(
   if (which === "mcp" || which === "both") {
     await db.prepare(`DELETE FROM oauth_tokens`).run();
     await db.prepare(`DELETE FROM event_subscriptions`).run();
-    await db.prepare(`UPDATE app_config SET last_mcp_seen_at = NULL WHERE id = 1`).run();
+    await db
+      .prepare(
+        `UPDATE app_config SET last_mcp_seen_at = NULL, push_webhook_url = NULL, push_webhook_key = NULL WHERE id = 1`,
+      )
+      .run();
   }
   return { pingToken, mcpToken };
+}
+
+export async function savePushWebhook(
+  db: D1Database,
+  opts: { url: string; key: string; watchVisits: boolean },
+): Promise<void> {
+  const nowIso = new Date().toISOString();
+  await db
+    .prepare(
+      `UPDATE app_config
+       SET push_webhook_url = ?, push_webhook_key = ?, onboarding_completed_at = COALESCE(onboarding_completed_at, ?)
+       WHERE id = 1`,
+    )
+    .bind(opts.url, opts.key, nowIso)
+    .run();
+
+  await db
+    .prepare(
+      `UPDATE event_subscriptions
+       SET callback_url = ?, secret = ?, prev_secret = NULL, prev_secret_until = NULL, updated_at = ?
+       WHERE delivery_mode = 'bearer_webhook'`,
+    )
+    .bind(opts.url, opts.key, nowIso)
+    .run();
+
+  if (opts.watchVisits) {
+    await db
+      .prepare(
+        `INSERT INTO event_subscriptions
+           (id, principal, delivery_mode, event_name, arguments_json, callback_url, secret, prev_secret, prev_secret_until, refresh_before, geofence_json, state_version, created_at, updated_at)
+         VALUES ('push_visit', 'push:webhook', 'bearer_webhook', 'location.visit', '{}', ?, ?, NULL, NULL, NULL, NULL, 0, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           callback_url = excluded.callback_url,
+           secret = excluded.secret,
+           updated_at = excluded.updated_at`,
+      )
+      .bind(opts.url, opts.key, nowIso, nowIso)
+      .run();
+  } else {
+    await db
+      .prepare(`DELETE FROM event_subscriptions WHERE id = 'push_visit' AND delivery_mode = 'bearer_webhook'`)
+      .run();
+  }
+}
+
+export async function clearPushWebhook(db: D1Database): Promise<void> {
+  await db
+    .prepare(`UPDATE app_config SET push_webhook_url = NULL, push_webhook_key = NULL WHERE id = 1`)
+    .run();
+  await db
+    .prepare(`DELETE FROM event_subscriptions WHERE delivery_mode = 'bearer_webhook'`)
+    .run();
+}
+
+export async function listBearerGeofences(
+  db: D1Database,
+): Promise<Array<Extract<EventSubscription, { eventName: "location.geofence" }>>> {
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM event_subscriptions
+       WHERE delivery_mode = 'bearer_webhook' AND event_name = 'location.geofence'
+       ORDER BY created_at DESC`,
+    )
+    .all<Record<string, unknown>>();
+  return results.map(mapSubscriptionRow) as Array<
+    Extract<EventSubscription, { eventName: "location.geofence" }>
+  >;
+}
+
+export async function deleteBearerGeofence(db: D1Database, id: string): Promise<boolean> {
+  const res = await db
+    .prepare(
+      `DELETE FROM event_subscriptions
+       WHERE id = ? AND delivery_mode = 'bearer_webhook' AND event_name = 'location.geofence'`,
+    )
+    .bind(id)
+    .run();
+  return (res.meta.changes ?? 0) === 1;
 }
 
 export async function getLatestPing(db: D1Database): Promise<LocationSnapshot | null> {
@@ -489,6 +585,9 @@ function mapSubscriptionRow(r: Record<string, unknown>): EventSubscription {
   const base = {
     id: String(r.id),
     principal: String(r.principal),
+    deliveryMode: (r.delivery_mode === "bearer_webhook" ? "bearer_webhook" : "mcp_webhook") as
+      | "mcp_webhook"
+      | "bearer_webhook",
     argumentsJson: String(r.arguments_json),
     callbackUrl: String(r.callback_url),
     secret: String(r.secret),
