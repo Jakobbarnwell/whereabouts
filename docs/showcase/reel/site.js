@@ -12,14 +12,13 @@
   function ease(v) { return v < 0.5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2; }
 
   var PLAY = {
-    1: { dur: 13.2, pts: [[0, 1.14], [0.9, 1.18], [4.2, 1.28], [7.6, 1.44], [8.8, 1.54], [13.2, 1.66]] },
+    1: { dur: 15.2, pts: [[0, 2.98], [0.7, 3.01], [1.6, 3.07], [5.8, 3.26], [7.6, 3.38], [9.4, 3.55], [10.0, 3.58], [15.2, 3.68]] },
     2: { dur: 10.2, pts: [[0, 1.97], [1.95, 2.02], [3.15, 2.16], [4.5, 2.28], [7.8, 2.6], [10.2, 2.66]] },
-    3: { dur: 9.6, pts: [[0, 3.0], [2.7, 3.2], [4.5, 3.44], [5.25, 3.52], [9.6, 3.66]] },
-    4: { dur: 11.1, pts: [[0, 4.0], [2.4, 4.3], [4.05, 4.41], [5.55, 4.45], [8.1, 4.62], [11.1, 4.68]] }
+    3: { dur: 11.1, pts: [[0, 4.0], [2.4, 4.3], [4.05, 4.41], [5.55, 4.45], [8.1, 4.62], [11.1, 4.68]] }
   };
 
-  function evalPlay(ch, s) {
-    var cfg = PLAY[ch];
+  function evalPlay(tab, s) {
+    var cfg = PLAY[tab];
     if (!cfg) return 0;
     var pts = cfg.pts;
     if (s <= pts[0][0]) return pts[0][1];
@@ -62,7 +61,7 @@
   }
 
   var bubbles = [];
-  function addBubble(kind, src, from, to, ch) {
+  function addBubble(kind, src, from, to, tab) {
     var outer = document.createElement("div");
     outer.className = "fx " + kind + (kind === "you" ? " up" : "");
     var inner = document.createElement("div");
@@ -70,29 +69,28 @@
     fill(inner, src);
     outer.appendChild(inner);
     fxRoot.appendChild(outer);
-    var b = { kind: kind, el: outer, inner: inner, from: from, to: to, ch: ch, on: false, st: "", w: 0, h: 0, x: 0, y: 0, mode: "up", tx: -1 };
+    var b = { kind: kind, el: outer, inner: inner, from: from, to: to, tab: tab, on: false, st: "", w: 0, h: 0, x: 0, y: 0, mode: "up", tx: -1 };
     bubbles.push(b);
     return b;
   }
+
+  var TAB_BASE = { 1: 3, 2: 2, 3: 4 };
   panels.forEach(function (c, i) {
-    var n = i + 1;
+    var tab = i + 1;
+    var base = TAB_BASE[tab];
     var says = all(".say", c);
     says.forEach(function (el, k) {
-      var kind = el.classList.contains("you") ? "you" : el.classList.contains("mail") ? "mail" : "dot";
+      var kind = el.classList.contains("you") ? "you" : "dot";
       var key = el.getAttribute("data-said");
-      if (kind === "mail") {
-        addBubble(kind, el, TL.mail[0], TL.mail[1], n);
-        return;
-      }
-      var to = n + 0.84;
+      var to = base + 0.84;
       for (var j = k + 1; j < says.length; j++) {
         if (says[j].classList.contains("dot")) {
           var next = TL.said[says[j].getAttribute("data-said")];
-          to = kind === "dot" ? next - 0.055 : Math.min(to, next + 0.36);
+          to = kind === "dot" ? Math.min(next - 0.14, 3.36) : Math.min(to, next + 0.36);
           break;
         }
       }
-      addBubble(kind, el, key ? TL.said[key] : n - 0.04, to, n);
+      addBubble(kind, el, key ? TL.said[key] : base - 0.04, to, tab);
     });
   });
 
@@ -133,7 +131,7 @@
       b.at = "";
     });
     dockAt = "";
-    dock();
+    dock(0.016);
   }
 
   var zone = 0;
@@ -144,7 +142,7 @@
   function detectZone() {
     if (!geo) return 0;
     var y = window.scrollY || window.pageYOffset || 0;
-    if (y < geo.stageTop - geo.vh * 0.22) return 0;
+    if (y < geo.stageTop - geo.vh * 0.28) return 0;
     if (y + geo.vh * 0.45 >= geo.rest) return 2;
     return 1;
   }
@@ -178,7 +176,8 @@
   }
 
   function selectTab(n, restart) {
-    active = ((n - 1 + 4) % 4) + 1;
+    var count = tabs.length;
+    active = ((n - 1 + count) % count) + 1;
     if (restart !== false) {
       play.elapsed = reduced ? PLAY[active].dur : 0;
       play.lastNow = performance.now();
@@ -186,7 +185,7 @@
     }
     updateTabs();
     if (zone === 1 && api) api.setTarget(evalPlay(active, play.elapsed), false);
-    if (!api) setStill(zone === 1 ? active : zone === 2 ? 5 : 0);
+    if (!api) setStill(zone === 1 ? TAB_BASE[active] : zone === 2 ? 5 : 0);
   }
 
   function syncZone() {
@@ -210,73 +209,94 @@
 
   var heroReady = false, dockAt = "", lastT = 0;
   var agent = { x: 0, y: 0, k: 0, top: 0, bottom: 0, align: 0.5 };
-  var spBlend = { k: 0 };
+  var smoothPos = { ready: false, x: 0, y: 0, align: 0.5 };
 
-  function anchor(n, t) {
+  function anchor(tab, t) {
     var d = geo.dock;
     var pw = Math.max(geo.ic, d.f1 * pillLoose / 100);
     var headH = geo.ic + 5 + d.f1 * pillRatio / 2;
     if (geo.tall) {
-      if (n === 1) {
+      if (tab === 1) {
         var m1 = { x: 24 + pw / 2, y: 92 + headH, align: 0 };
-        var m2 = { x: geo.vw - 24 - pw / 2, y: 112 + headH, align: 1 };
-        var mk = ease(sat((t - (TL.fire - 0.055)) / 0.06));
+        var m2 = { x: geo.vw - 24 - pw / 2, y: 108 + headH, align: 1 };
+        var mk = ease(sat((t - 3.35) / 0.14));
         return { x: m1.x + (m2.x - m1.x) * mk, y: m1.y + (m2.y - m1.y) * mk, align: m1.align + (m2.align - m1.align) * mk };
       }
-      if (n === 2) return { x: geo.vw - 24 - pw / 2, y: 92 + headH, align: 1 };
-      if (n === 3) return { x: geo.vw * 0.5, y: 112 + headH, align: 0.5 };
+      if (tab === 2) return { x: geo.vw - 24 - pw / 2, y: 92 + headH, align: 1 };
       return { x: Math.min(geo.vw - 24 - pw / 2, geo.vw * 0.7), y: 96 + headH, align: 0.75 };
     }
-    if (n === 1) {
-      var a1 = { x: Math.max(geo.col + 90, geo.vw * 0.55), y: Math.max(100, geo.vh * 0.16) + headH, align: 0.25 };
-      var a2 = { x: Math.max(geo.col + 70, geo.vw * 0.52), y: Math.min(geo.vh - 195, Math.max(250, geo.vh * 0.58)) + headH, align: 0.35 };
-      var k2 = ease(sat((t - (TL.fire - 0.055)) / 0.06));
+    if (tab === 1) {
+      var a1 = { x: Math.max(geo.col + 95, geo.vw * 0.56), y: Math.min(geo.vh - 195, Math.max(260, geo.vh * 0.58)) + headH, align: 0.3 };
+      var a2 = { x: geo.vw - Math.max(150, geo.vw * 0.15), y: Math.max(115, geo.vh * 0.17) + headH, align: 1 };
+      var k2 = ease(sat((t - 3.34) / 0.16));
       return { x: a1.x + (a2.x - a1.x) * k2, y: a1.y + (a2.y - a1.y) * k2, align: a1.align + (a2.align - a1.align) * k2 };
     }
-    if (n === 2) return { x: geo.vw - Math.max(150, geo.vw * 0.14), y: Math.min(geo.vh - 200, Math.max(240, geo.vh * 0.58)) + headH, align: 1 };
-    if (n === 3) return { x: geo.vw - Math.max(150, geo.vw * 0.15), y: Math.max(115, geo.vh * 0.17) + headH, align: 1 };
+    if (tab === 2) return { x: geo.vw - Math.max(150, geo.vw * 0.14), y: Math.min(geo.vh - 200, Math.max(240, geo.vh * 0.58)) + headH, align: 1 };
     return { x: Math.max(geo.col + 100, geo.vw * 0.6), y: Math.max(100, geo.vh * 0.18) + headH, align: 0.5 };
   }
 
-  function dock() {
+  function dock(dt) {
     if (!geo || !pill || !word) return;
     var y = window.scrollY || window.pageYOffset || 0;
-    var p = reduced ? 1 : heroReady ? sat(y / Math.max(160, geo.vh * 0.26)) : 0;
-    if (!reduced && y < 1) p = 0;
-    var e = ease(sat((p - 0.45) / 0.55));
-    var targetK = zone === 1 ? 1 : 0;
-    spBlend.k += (targetK - spBlend.k) * (reduced ? 1 : 0.16);
-    if (Math.abs(targetK - spBlend.k) < 0.002) spBlend.k = targetK;
-    var A = spBlend.k > 0.001 ? anchor(active, lastT) : null;
-    var key = [Math.round(p * 1000), reduced, Math.round(y), Math.round(spBlend.k * 1000), active, A ? Math.round(A.x) + "," + Math.round(A.y) : ""].join("|");
-    if (key === dockAt) return;
-    dockAt = key;
-    var d = geo.dock;
-    var show = reduced || p > 0;
+    var u = reduced ? 1 : heroReady ? sat(y / Math.max(1, geo.stageTop)) : 0;
+    if (!reduced && y < 1) u = 0;
+    var show = reduced || u > 0;
     root.classList.toggle("docking", show && !reduced);
     pill.classList.toggle("on", show);
     if (!show) {
+      smoothPos.ready = false;
       hero.style.removeProperty("--cut");
+      dockAt = "";
       return;
     }
-    hero.style.setProperty("--cut", Math.round(d.bottom + 6 + y - geo.heroTop) + "px");
-    var ey = ease(sat(p / 0.55)), ex = ease(sat((p - 0.3) / 0.7));
-    var fs = reduced ? d.f1 : d.f0 + (d.f1 - d.f0) * ease(sat(p / 0.7));
-    var yc = reduced ? d.y1 : (d.y0 - y) + (d.y1 - (d.y0 - y)) * ey;
-    var cx = reduced ? d.x1 : d.x0 + (d.x1 - d.x0) * ex;
+    var d = geo.dock;
+    var A = anchor(active, lastT);
+    var e = ease(sat(u / 0.46));
+    var fs = reduced ? d.f1 : d.f0 + (d.f1 - d.f0) * ease(sat(u / 0.52));
     var h = fs * pillRatio;
-    if (A) {
-      var kx = 1 - (1 - spBlend.k) * (1 - spBlend.k), ky = spBlend.k * spBlend.k;
-      cx += (A.x - cx) * kx;
-      yc += (A.y - yc) * ky;
+    var tx, ty, tAlign;
+    if (u < 0.995 && !reduced) {
+      var s = ease(u), inv = 1 - s;
+      var p0x = d.x0, p0y = d.y0 - y;
+      var p1x = d.x1, p1y = d.y1;
+      tx = inv * inv * p0x + 2 * inv * s * p1x + s * s * A.x;
+      ty = inv * inv * p0y + 2 * inv * s * p1y + s * s * A.y;
+      tAlign = 0.5 + (A.align - 0.5) * s;
+      smoothPos.ready = true;
+      smoothPos.x = tx;
+      smoothPos.y = ty;
+      smoothPos.align = tAlign;
+    } else {
+      tx = A.x;
+      ty = A.y;
+      tAlign = A.align;
+      if (!smoothPos.ready || reduced) {
+        smoothPos.ready = true;
+        smoothPos.x = tx;
+        smoothPos.y = ty;
+        smoothPos.align = tAlign;
+      } else {
+        var damp = 1 - Math.exp(-(dt || 0.016) * 7.5);
+        smoothPos.x += (tx - smoothPos.x) * damp;
+        smoothPos.y += (ty - smoothPos.y) * damp;
+        smoothPos.align += (tAlign - smoothPos.align) * damp;
+        if (Math.abs(tx - smoothPos.x) < 0.25) smoothPos.x = tx;
+        if (Math.abs(ty - smoothPos.y) < 0.25) smoothPos.y = ty;
+        if (Math.abs(tAlign - smoothPos.align) < 0.002) smoothPos.align = tAlign;
+      }
     }
+    var cx = smoothPos.x, yc = smoothPos.y;
+    var key = [Math.round(u * 1000), reduced, Math.round(cx * 2), Math.round(yc * 2), Math.round(smoothPos.align * 100)].join("|");
+    if (key === dockAt) return;
+    dockAt = key;
+    hero.style.setProperty("--cut", Math.round(d.bottom + 6 + y - geo.heroTop) + "px");
     agent.x = cx;
     agent.y = yc;
-    agent.k = spBlend.k;
-    agent.align = A ? A.align : 0.5;
+    agent.k = ease(sat((u - 0.4) / 0.6));
+    agent.align = smoothPos.align;
     agent.top = yc - h / 2 - 5 - geo.ic / 2;
     agent.bottom = yc + h / 2;
-    pill.classList.toggle("afloat", spBlend.k > 0.5);
+    pill.classList.toggle("afloat", u > 0.55);
     var w = fs * (pillTight + (pillLoose - pillTight) * e) / 100;
     pill.style.fontSize = fs.toFixed(2) + "px";
     pill.style.letterSpacing = (-0.04 * (1 - e)).toFixed(4) + "em";
@@ -309,9 +329,9 @@
   }
 
   var WINDOWS = {
-    shop: [[TL.ring[0], 2.74]],
+    shop: [[TL.workRing[0], 3.44]],
     cafe: [[TL.route[0] + 0.06, 2.9]],
-    work: [[2.8, 4.0]],
+    work: [[2.96, 4.0]],
     paris: [[3.88, 4.26]],
     tokyo: [[4.1, 4.35]],
     haneda: [[4.36, 4.54]],
@@ -363,7 +383,7 @@
   }
 
   function follow(b, vw) {
-    if (b.kind === "you" || zone !== 1 || b.ch !== active) return;
+    if (b.kind === "you" || zone !== 1 || b.tab !== active) return;
     var M = 12;
     var off = 30 + Math.max(0, b.w - 60) * agent.align;
     var left = agent.x - (b.w / 2 + (off - b.w / 2) * agent.k);
@@ -376,7 +396,6 @@
     b.at = at;
     b.inner.style.setProperty("--tx", tx + "px");
     b.inner.style.transformOrigin = tx + "px -10px";
-    if (b.kind === "mail") b.inner.style.setProperty("--up", Math.round(top - 10 - agent.top) + "px");
     b.el.style.transform = "translate3d(" + Math.round(left) + "px," + Math.round(top) + "px,0)";
   }
 
@@ -386,25 +405,12 @@
     var dotOn = null;
     bubbles.forEach(function (b) { follow(b, vw); });
     bubbles.forEach(function (b) {
-      if (zone !== 1 || b.ch !== active) {
+      if (zone !== 1 || b.tab !== active) {
         if (b.on || b.st) {
           b.on = false;
           b.st = "";
           b.el.classList.remove("on", "gone");
         }
-        return;
-      }
-      if (b.kind === "mail") {
-        var st = t < b.from ? "" : t < b.to ? "on" : "gone";
-        if (st !== b.st) {
-          var was = b.st;
-          b.st = st;
-          b.on = st === "on";
-          b.el.classList.toggle("on", st === "on");
-          b.el.classList.toggle("gone", st === "gone");
-          if (st === "gone" && was === "on") speak();
-        }
-        if (b.on) dotOn = b.rect;
         return;
       }
       var on = t >= b.from && t < b.to;
@@ -416,7 +422,7 @@
       if (on && b.kind === "dot") dotOn = b.rect;
     });
     bubbles.forEach(function (b) {
-      if (b.kind !== "you" || zone !== 1 || b.ch !== active || !b.on) return;
+      if (b.kind !== "you" || zone !== 1 || b.tab !== active || !b.on) return;
       var M = 12;
       var minX = geo.tall ? M : Math.max(M, geo.col - 20);
       var left = Math.min(Math.max(you.x - b.w / 2, minX), vw - M - b.w);
@@ -463,7 +469,7 @@
     fallbackRaf = 0;
     syncZone();
     setRest();
-    setStill(zone === 1 ? active : zone === 2 ? 5 : 0);
+    setStill(zone === 1 ? TAB_BASE[active] : zone === 2 ? 5 : 0);
   }
   function scheduleFallback() {
     if (!fallbackRaf) fallbackRaf = requestAnimationFrame(fallbackFrame);
@@ -483,13 +489,16 @@
     scheduleFallback();
   }
 
+  var frameNow = 0;
   function onFrame(info) {
     var now = performance.now();
+    var dt = frameNow ? Math.min(0.05, (now - frameNow) / 1000) : 0.016;
+    frameNow = now;
     if (zone === 1) {
       var cfg = PLAY[active];
       if (!paused && !reduced) {
-        var dt = play.lastNow ? Math.min(0.05, (now - play.lastNow) / 1000) : 0.016;
-        play.elapsed += dt;
+        var pdt = play.lastNow ? Math.min(0.05, (now - play.lastNow) / 1000) : 0.016;
+        play.elapsed += pdt;
         if (play.elapsed >= cfg.dur) {
           selectTab(active + 1, true);
           cfg = PLAY[active];
@@ -503,7 +512,7 @@
     lastT = info.t;
     setRest();
     setTags(info);
-    dock();
+    dock(dt);
     setBubbles(info);
   }
 
@@ -572,11 +581,29 @@
       showCue(!!geo && y < geo.stageTop - 40);
     }, delay);
   }
+  var scrollAnim = 0;
+  function smoothTo(target) {
+    if (scrollAnim) { cancelAnimationFrame(scrollAnim); scrollAnim = 0; }
+    if (reduced) { window.scrollTo(0, Math.round(target)); return; }
+    var start = window.scrollY || window.pageYOffset || 0;
+    var delta = Math.round(target) - start;
+    if (Math.abs(delta) < 1) return;
+    var t0 = performance.now(), dur = 560;
+    function step(now) {
+      var p = sat((now - t0) / dur);
+      var k = 1 - Math.pow(1 - p, 3);
+      window.scrollTo(0, Math.round(start + delta * k));
+      if (p < 1) scrollAnim = requestAnimationFrame(step);
+      else scrollAnim = 0;
+    }
+    scrollAnim = requestAnimationFrame(step);
+  }
   if (cue) {
     cue.addEventListener("click", function () {
       if (!geo) return;
+      if (!heroReady) { heroReady = true; measure(); }
       showCue(false);
-      window.scrollTo({ top: Math.round(geo.stageTop), behavior: reduced ? "auto" : "smooth" });
+      smoothTo(geo.stageTop);
     });
     armCue(reduced ? 0 : 250);
   }
@@ -603,7 +630,7 @@
     if (!heroReady && snapDown) { heroReady = true; measure(); }
     wheelLock = now + 720;
     showCue(false);
-    window.scrollTo({ top: snapDown ? Math.round(geo.stageTop) : 0, behavior: reduced ? "auto" : "smooth" });
+    smoothTo(snapDown ? geo.stageTop : 0);
   }, { passive: false });
   all('a[href^="#"]').forEach(function (a) {
     a.addEventListener("click", function () {
@@ -625,7 +652,7 @@
     syncZone();
     setRest();
     if (api) {
-      dock();
+      dock(0.016);
     } else {
       scheduleFallback();
     }
@@ -659,7 +686,7 @@
     reduced = motion.matches;
     if (api) api.setReduced(reduced);
     dockAt = "";
-    dock();
+    dock(0.016);
   }
   function onScheme() {
     if (!api) loadStills();
@@ -674,7 +701,8 @@
     if (!api) return;
     if (document.hidden) api.stop();
     else {
-      play.lastNow = performance.now();
+      frameNow = performance.now();
+      play.lastNow = frameNow;
       api.start();
     }
   });

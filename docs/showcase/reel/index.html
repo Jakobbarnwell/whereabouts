@@ -552,8 +552,10 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   .pick.swap .ai, .pick.swap .pick-name { opacity: 1; animation: none !important; }
 }
 
-html.snap-lock { scroll-snap-type: y mandatory; }
-.hero, .reel { scroll-snap-align: start; scroll-snap-stop: always; }
+@media (pointer: coarse) {
+  html.snap-lock { scroll-snap-type: y mandatory; }
+  .hero, .reel { scroll-snap-align: start; scroll-snap-stop: always; }
+}
 .reel {
   position: relative;
   min-height: 100vh;
@@ -667,9 +669,9 @@ html.snap-lock { scroll-snap-type: y mandatory; }
   .reel-in { width: 100%; max-width: none; }
   .reel-in .big { font-size: clamp(22px, 6vw, 30px); }
   .reel-in .for-ex { margin-top: 8px; font-size: 15px; }
-  .reel-tabs { margin-top: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .reel-tab { padding: 11px 12px; gap: 8px; font-size: 14px; border-radius: 12px; }
-  .reel-tab .num { display: none; }
+  .reel-tabs { margin-top: 14px; grid-template-columns: 1fr; gap: 6px; }
+  .reel-tab { padding: 11px 14px; gap: 10px; font-size: 15px; border-radius: 12px; }
+  .reel-tab .num { display: inline; font-size: 12px; }
   .reel-ctrl { margin-top: 10px; }
 }
 </style>
@@ -720,12 +722,11 @@ html.snap-lock { scroll-snap-type: y mandatory; }
 
   <section class="reel" id="examples" aria-labelledby="ex-h">
     <div class="reel-in">
-      <p class="big" id="ex-h">Letting <span data-agent-text="name">your dot</span> know where you are can make it much more useful.</p>
+      <p class="big" id="ex-h">Letting <span data-agent-text="name">your dot</span> know where you are lets it be much more useful.</p>
       <div class="reel-tabs" role="tablist" aria-label="Examples">
-        <button class="reel-tab on" type="button" role="tab" aria-selected="true"><span class="num">01</span><span>Remember the parcel</span></button>
+        <button class="reel-tab on" type="button" role="tab" aria-selected="true"><span class="num">01</span><span>Location-appropriate reminders</span></button>
         <button class="reel-tab" type="button" role="tab" aria-selected="false"><span class="num">02</span><span>Find something nearby</span></button>
-        <button class="reel-tab" type="button" role="tab" aria-selected="false"><span class="num">03</span><span>Location-appropriate reminders</span></button>
-        <button class="reel-tab" type="button" role="tab" aria-selected="false"><span class="num">04</span><span>Land somewhere new</span></button>
+        <button class="reel-tab" type="button" role="tab" aria-selected="false"><span class="num">03</span><span>Land somewhere new</span></button>
       </div>
       <div class="reel-ctrl">
         <button class="reel-btn reel-prev" type="button" aria-label="Previous example"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5"/></svg></button>
@@ -735,19 +736,14 @@ html.snap-lock { scroll-snap-type: y mandatory; }
       <div class="reel-panels">
         <div class="reel-panel on">
           <div class="talk">
-            <p class="say dot" data-said="set"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Your parcel's ready! It's at a shop near home, I'll ping you when you're close.</p>
-            <p class="say dot" data-said="fire"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Btw, you're right by the parcel shop. It's open till 7 if you want to grab it.</p>
+            <p class="say dot" data-said="workParcel"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Btw, you're right by the parcel shop. It's open till 7 if you want to grab it.</p>
+            <p class="say dot" data-said="dwell"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Your dentist is at 2, about 25 min from the office. I'll nudge you at 1:30.</p>
           </div>
         </div>
         <div class="reel-panel">
           <div class="talk">
             <p class="say you">Any good coffee around here?</p>
             <p class="say dot" data-said="cafe"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Try Café Charbon, it's 6 min up Rue Oberkampf.</p>
-          </div>
-        </div>
-        <div class="reel-panel">
-          <div class="talk">
-            <p class="say dot" data-said="dwell"><b><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span data-agent-text="label">Your dot</span></b>Your dentist is at 2, about 25 min from the office. I'll nudge you at 1:30.</p>
           </div>
         </div>
         <div class="reel-panel">
@@ -908,7 +904,7 @@ html.snap-lock { scroll-snap-type: y mandatory; }
 
 <script src="../../assets/agent.js?v=5" defer></script>
 <script src="../assets/ink-data.js?v=6" defer></script>
-<script src="../assets/ink.js?v=6" defer></script>
-<script src="site.js?v=4" defer></script>
+<script src="../assets/ink.js?v=7" defer></script>
+<script src="site.js?v=5" defer></script>
 </body>
 </html>

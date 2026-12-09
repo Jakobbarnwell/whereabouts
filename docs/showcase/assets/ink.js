@@ -157,8 +157,8 @@
     route: [2.02, 2.16],
     cafe: 2.14,
     walk2: [2.28, 2.6],
-    walk3: [3.0, 3.2],
-    dwell: [3.21, 3.44],
+    walk3: [3.0, 3.38],
+    dwell: [3.39, 3.55],
     fly: [4.02, 4.3],
     land: [4.36, 4.41],
     train: [4.43, 4.55],
@@ -167,7 +167,10 @@
   };
   TL.fire = TL.walk1[0] + (TL.walk1[1] - TL.walk1[0]) * shopPath.enter(P.shop, RING) / shopPath.len;
   TL.dry = [TL.fire + 0.14, TL.fire + 0.28];
-  TL.said = { mail: TL.mail[0], set: 1.16, fire: TL.fire + 0.015, cafe: TL.cafe, dwell: TL.dwell[1], land: TL.land[0] + 0.02 };
+  TL.workRing = [2.96, 3.04];
+  TL.workFire = TL.walk3[0] + (TL.walk3[1] - TL.walk3[0]) * workPath.enter(P.shop, RING) / workPath.len;
+  TL.workDry = [3.26, 3.38];
+  TL.said = { mail: TL.mail[0], set: 1.16, fire: TL.fire + 0.015, cafe: TL.cafe, workParcel: TL.workFire + 0.01, dwell: TL.dwell[1], land: TL.land[0] + 0.02 };
 
   function snap(t) {
     if (t < 0.75) return 0;
@@ -182,8 +185,8 @@
     [1.72, { x: 87, y: -12, w: 1150 }],
     [1.98, { x: 206, y: 73, w: 720 }],
     [2.72, { x: 206, y: 73, w: 720 }],
-    [2.98, { x: -69, y: 173, w: 1300 }],
-    [3.7, { x: -69, y: 173, w: 1300 }],
+    [2.98, { x: -75, y: 115, w: 1420 }],
+    [3.7, { x: -75, y: 115, w: 1420 }],
     [4.0, { x: 4.6e6, y: 0.75e6, w: 12.6e6 }],
     [4.3, { x: 5.4e6, y: 0.45e6, w: 12e6 }],
     [4.41, { x: HANEDA[0] - 2800, y: HANEDA[1] + 4600, w: 19000 }],
@@ -835,20 +838,29 @@
       });
 
       var paris = 1 - smooth(25e3, 80e3, w);
-      lines.push({ name: "shop", color: trailCol, alpha: 0.85 * paris, width: 1.5, prog: span(t, TL.walk1) * shopPath.len, dash: 7 });
-      lines.push({ name: "cafe", color: routeCol, alpha: 0.9 * paris, width: 2.2, prog: span(t, TL.route) * cafePath.len, dash: 9 });
+      var preWork = 1 - smooth(2.85, 2.98, t);
+      lines.push({ name: "shop", color: trailCol, alpha: 0.85 * paris * preWork, width: 1.5, prog: span(t, TL.walk1) * shopPath.len, dash: 7 });
+      lines.push({ name: "cafe", color: routeCol, alpha: 0.9 * paris * preWork, width: 2.2, prog: span(t, TL.route) * cafePath.len, dash: 9 });
       lines.push({ name: "work", color: trailCol, alpha: 0.85 * paris, width: 1.5, prog: span(t, TL.walk3) * workPath.len, dash: 7 });
       lines.push({ name: "flight", color: routeCol, alpha: 0.9 * (0.3 + 0.7 * smooth(20e3, 300e3, w)), width: 1.6, prog: span(t, TL.fly) * flightPath.len, dash: 9 / cam.s });
       lines.push({ name: "train", color: trailCol, alpha: 0.85 * (1 - smooth(60e3, 200e3, w)), width: 1.5, prog: span(t, TL.train) * trainPath.len, dash: Math.max(7, 6 / cam.s) });
 
       var found = live ? ease(sat((age - 1.7) / 0.7)) : 1;
       marks.push({ x: P.home[0], y: P.home[1], r: 70, min: 5, grow: live ? ease(sat((age - 2.4) / 2.6)) : 1, dens: 0.6, col: [1, 0], seed: 0.13 });
-      if (t >= TL.ring[0]) {
+      if (t >= TL.ring[0] && t < 2.9) {
         var dryK = span(t, TL.dry);
         var flash = t >= TL.fire ? 1 - span(t, [TL.fire, TL.fire + 0.1]) : 0;
         var dens = (0.5 + 0.5 * flash) * (1 - ease(dryK));
         if (dens > 0.003) {
           marks.push({ x: P.shop[0], y: P.shop[1], r: RING * (1 + 0.05 * dryK), ring: true, band: 0.045 + 0.05 * dryK, sweep: span(t, TL.ring) * 1.03, dens: dens, col: [1, 0], seed: 0.42 });
+        }
+      }
+      if (t >= TL.workRing[0] && t < 3.6) {
+        var wDryK = span(t, TL.workDry);
+        var wFlash = t >= TL.workFire ? 1 - span(t, [TL.workFire, TL.workFire + 0.08]) : 0;
+        var wDens = (0.5 + 0.5 * wFlash) * (1 - ease(wDryK));
+        if (wDens > 0.003) {
+          marks.push({ x: P.shop[0], y: P.shop[1], r: RING * (1 + 0.05 * wDryK), ring: true, band: 0.045 + 0.05 * wDryK, sweep: span(t, TL.workRing) * 1.03, dens: wDens, col: [1, 0], seed: 0.42 });
         }
       }
       if (t >= TL.dwell[0]) marks.push({ x: P.work[0], y: P.work[1], r: 90, min: 6, grow: ease(span(t, TL.dwell)), dens: 0.62, col: [1, 0], seed: 0.37 });
@@ -859,7 +871,7 @@
         if (a > 0.004) points.push({ p: p, size: 13, color: INK, border: 0.62, hollow: true, alpha: a * 0.9 });
       }
       var near = 1 - smooth(8e3, 30e3, w);
-      marker(P.shop, window01(t, TL.ring[0] - 0.02, 2.75, 0.04) * near);
+      marker(P.shop, Math.max(window01(t, TL.ring[0] - 0.02, 2.75, 0.04), window01(t, TL.workRing[0] - 0.02, 3.45, 0.04)) * near);
       marker(P.cafe, window01(t, TL.route[0] + 0.06, 3.72, 0.05) * near);
       marker(P.work, window01(t, 2.78, 4.1, 0.05) * near);
       marker(P.hotel, window01(t, TL.train[0], 9, 0.05) * (1 - smooth(40e3, 120e3, w)));
@@ -889,8 +901,10 @@
         var pk = t >= at ? span(t, [at, at + 0.09]) : 0;
         if (pk > 0 && pk < 1) points.push({ p: you, size: 16 + 110 * ease(pk), color: INK, border: 0.92, hollow: true, alpha: 0.6 * Math.pow(1 - pk, 1.3) * youVis });
       });
-      var fk = t >= TL.fire ? span(t, [TL.fire, TL.fire + 0.08]) : 0;
+      var fk = t >= TL.fire && t < 2.9 ? span(t, [TL.fire, TL.fire + 0.08]) : 0;
       if (fk > 0 && fk < 1) points.push({ p: P.shop, size: 2 * RING * cam.s * (1 + 0.35 * fk), color: INK, border: 0.96, hollow: true, alpha: 0.5 * (1 - fk) });
+      var wfk = t >= TL.workFire ? span(t, [TL.workFire, TL.workFire + 0.08]) : 0;
+      if (wfk > 0 && wfk < 1) points.push({ p: P.shop, size: 2 * RING * cam.s * (1 + 0.35 * wfk), color: INK, border: 0.96, hollow: true, alpha: 0.5 * (1 - wfk) });
       var lk = t >= TL.land[0] ? span(t, [TL.land[0], TL.land[0] + 0.07]) : 0;
       if (lk > 0 && lk < 1) points.push({ p: P.haneda, size: 20 + 170 * lk, color: INK, border: 0.93, hollow: true, alpha: 0.6 * (1 - lk) });
       points.push({ p: you, size: 21, color: INK, alpha: 0.14 * youVis * found });
