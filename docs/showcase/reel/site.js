@@ -601,7 +601,7 @@
       showCue(false);
       smoothTo(geo.stageTop);
     });
-    armCue(reduced ? 0 : 250);
+    armCue(reduced ? 0 : 150);
   }
 
   var wheelLock = 0, jumping = 0;
@@ -633,6 +633,7 @@
     a.addEventListener("click", function () {
       jumping = performance.now() + 900;
       root.classList.remove("snap-lock");
+      showCue(false);
     });
   });
 
