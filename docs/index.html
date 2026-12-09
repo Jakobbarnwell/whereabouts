@@ -46,7 +46,7 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --t-display: clamp(34px, 4.1vw, 58px);
+  --t-display: clamp(28px, 3.6vw, 56px);
   --t-h2: clamp(26px, 2.4vw, 34px);
   --t-h3: 19px;
   --t-body: 16px;
@@ -221,23 +221,6 @@ h2 { font-size: var(--t-h2); line-height: 1.12; }
 .ex h3 { font-size: var(--t-h3); line-height: 1.25; }
 .demo-live .ex .demo:not(.still) { margin-top: auto; }
 .for-ex { margin-top: 16px; font-size: 19px; font-weight: 500; letter-spacing: -0.01em; color: var(--muted); }
-.pop-ready .w { display: inline-block; opacity: 0; will-change: transform, opacity; }
-.pop-ready .w:nth-child(even) { --r0: 6deg; --r1: -2deg; }
-.pop-ready.popped .w { animation: word-pop 680ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 65ms + 80ms) both; }
-.pop-ready + .for-ex { opacity: 0; }
-.pop-ready.popped + .for-ex { animation: for-ex-pop 560ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--pop-n) * 65ms + 240ms) both; }
-@keyframes word-pop {
-  0% { opacity: 0; transform: translateY(0.75em) scale(0.32) rotate(var(--r0, -6deg)); }
-  48% { opacity: 1; transform: translateY(-0.16em) scale(1.16) rotate(var(--r1, 2deg)); }
-  72% { opacity: 1; transform: translateY(0.06em) scale(0.94) rotate(-0.8deg); }
-  88% { opacity: 1; transform: translateY(-0.02em) scale(1.03) rotate(0.3deg); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes for-ex-pop {
-  0% { opacity: 0; transform: translateY(14px) scale(0.88); }
-  60% { opacity: 1; transform: translateY(-3px) scale(1.04); }
-  100% { opacity: 1; transform: none; }
-}
 
 .ways { margin-top: 28px; list-style: none; padding: 0; counter-reset: way; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .way { counter-increment: way; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 18px; }
@@ -316,10 +299,12 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
 .foot a { color: var(--ink); text-decoration: none; }
 .foot a:hover { text-decoration: underline; }
 
-.hl-lead { white-space: nowrap; }
+.hl-lead { display: block; white-space: nowrap; }
 .pick { display: inline-block; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; letter-spacing: inherit; line-height: inherit; text-align: inherit; white-space: nowrap; cursor: pointer; }
-.pick .ai { width: 0.78em; height: 0.78em; margin-right: 0.16em; vertical-align: -0.1em; fill: currentColor; }
-.pick-name { text-decoration: underline dashed color-mix(in srgb, currentColor 34%, transparent); text-decoration-thickness: max(2px, 0.045em); text-underline-offset: 0.18em; text-decoration-skip-ink: auto; transition: text-decoration-color 140ms ease; }
+.pick .ai { display: inline-block; width: 0.78em; height: 0.78em; margin-right: 0.16em; vertical-align: -0.1em; fill: currentColor; }
+.pick-name { display: inline-block; text-decoration: underline dashed color-mix(in srgb, currentColor 34%, transparent); text-decoration-thickness: max(2px, 0.045em); text-underline-offset: 0.18em; text-decoration-skip-ink: auto; transition: text-decoration-color 140ms ease; }
+.pick.swap .ai, .pick.swap .pick-name { animation: pick-in 340ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes pick-in { from { opacity: 0; transform: translateY(0.22em) scale(0.94); } to { opacity: 1; transform: none; } }
 .pick .chev { width: 0.36em; height: 0.36em; margin-left: 0.12em; vertical-align: 0.1em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; transition: transform 220ms var(--ease-out), opacity 140ms ease; }
 .pick:hover .pick-name, .pick[aria-expanded="true"] .pick-name { text-decoration-color: currentColor; }
 .pick:hover .chev, .pick[aria-expanded="true"] .chev { opacity: 1; }
@@ -388,7 +373,7 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; transition-delay: 0s !important; }
-  .pop-ready .w, .pop-ready + .for-ex { opacity: 1; animation: none !important; }
+  .pick.swap .ai, .pick.swap .pick-name { opacity: 1; animation: none !important; }
 }
 </style>
 </head>
@@ -443,8 +428,8 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
 <section id="examples" aria-labelledby="examples-title">
   <div class="wrap">
     <div class="sec-head">
-      <h2 id="examples-title" data-pop="Letting {name} know where you are can make it much more useful.">Letting <span data-agent-text="name">your dot</span> know where you are can make it much more useful.</h2>
-      <p class="for-ex">For example</p>
+      <h2 id="examples-title">Letting <span data-agent-text="name">your dot</span> know where you are can make it much more useful.</h2>
+      <p class="for-ex">For example:</p>
     </div>
     <div class="ex-grid">
       <article class="ex">
@@ -751,7 +736,7 @@ footer { padding: 48px 0 28px; margin-top: clamp(64px, 7vw, 104px); border-top: 
   </div>
 </footer>
 
-<script src="assets/agent.js?v=4" defer></script>
-<script src="assets/demo.js?v=4" defer></script>
+<script src="assets/agent.js?v=5" defer></script>
+<script src="assets/demo.js?v=5" defer></script>
 </body>
 </html>

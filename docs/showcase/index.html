@@ -163,18 +163,20 @@ main { position: relative; z-index: 3; }
 .mark { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); margin-bottom: 28px; }
 .mark i { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, var(--bg) 0 26%, var(--ink) 29%); }
 h1 {
-  font-size: clamp(38px, 4.4vw, 76px);
-  line-height: 1.04;
+  font-size: clamp(36px, 3.85vw, 68px);
+  line-height: 1.05;
   font-weight: 500;
   letter-spacing: -0.04em;
   color: var(--ink);
 }
-.hl-lead { white-space: nowrap; }
+.hl-lead { display: block; white-space: nowrap; }
 .sub { margin-top: 26px; font-size: clamp(20px, 1.7vw, 24px); color: var(--muted); letter-spacing: -0.01em; }
 
 .pick { display: inline-block; margin: 0; padding: 0; border: 0; border-radius: 0.14em; background: none; color: inherit; font: inherit; letter-spacing: inherit; line-height: inherit; text-align: inherit; white-space: nowrap; cursor: pointer; }
-.pick .ai { width: 0.7em; height: 0.7em; margin-right: 0.14em; vertical-align: -0.06em; fill: currentColor; transition: opacity 0.25s ease; }
-.pick-name { text-decoration: underline dashed rgba(var(--ink-rgb), 0.34); text-decoration-thickness: max(2px, 0.04em); text-underline-offset: 0.18em; text-decoration-skip-ink: auto; transition: text-decoration-color 0.2s ease; }
+.pick .ai { display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.14em; vertical-align: -0.06em; fill: currentColor; transition: opacity 0.25s ease; }
+.pick-name { display: inline-block; text-decoration: underline dashed rgba(var(--ink-rgb), 0.34); text-decoration-thickness: max(2px, 0.04em); text-underline-offset: 0.18em; text-decoration-skip-ink: auto; transition: text-decoration-color 0.2s ease; }
+.pick.swap .ai, .pick.swap .pick-name { animation: pick-in 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes pick-in { from { opacity: 0; transform: translateY(0.22em) scale(0.94); } to { opacity: 1; transform: none; } }
 .pick .chev { width: 0.32em; height: 0.32em; margin-left: 0.1em; vertical-align: 0.1em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; transition: transform 0.3s var(--ease), opacity 0.25s ease; }
 .pick:hover .pick-name, .pick[aria-expanded="true"] .pick-name { text-decoration-color: currentColor; }
 .pick:hover .chev, .pick[aria-expanded="true"] .chev { opacity: 1; }
@@ -236,28 +238,11 @@ h1 {
 .prime { position: relative; height: 200vh; height: 200svh; }
 .card > .big { margin: 0; font-size: clamp(30px, 3.3vw, 50px); line-height: 1.12; font-weight: 500; letter-spacing: -0.03em; color: var(--ink); text-wrap: balance; }
 .for-ex { margin-top: 22px; font-size: clamp(20px, 1.7vw, 24px); letter-spacing: -0.01em; color: var(--muted); }
-.pop-ready .w { display: inline-block; opacity: 0; will-change: transform, opacity; }
-.pop-ready .w:nth-child(even) { --r0: 6deg; --r1: -2deg; }
-.pop-ready.popped .w { animation: word-pop 0.68s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 65ms + 80ms) both; }
-.pop-ready + .for-ex { opacity: 0; }
-.pop-ready.popped + .for-ex { animation: for-ex-pop 0.56s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--pop-n) * 65ms + 240ms) both; }
-@keyframes word-pop {
-  0% { opacity: 0; transform: translateY(0.75em) scale(0.32) rotate(var(--r0, -6deg)); }
-  48% { opacity: 1; transform: translateY(-0.16em) scale(1.16) rotate(var(--r1, 2deg)); }
-  72% { opacity: 1; transform: translateY(0.06em) scale(0.94) rotate(-0.8deg); }
-  88% { opacity: 1; transform: translateY(-0.02em) scale(1.03) rotate(0.3deg); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes for-ex-pop {
-  0% { opacity: 0; transform: translateY(14px) scale(0.88); }
-  60% { opacity: 1; transform: translateY(-3px) scale(1.04); }
-  100% { opacity: 1; transform: none; }
-}
 .ch { position: relative; height: 260vh; height: 260svh; }
 .ch.long { height: 300vh; height: 300svh; }
 .pin { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; align-items: center; padding: 80px var(--m); }
 .card { width: calc(var(--col) - var(--m)); max-width: 540px; }
-.live .card:has(.talk) { padding-bottom: 200px; }
+.live [data-ch="1"] .card { padding-bottom: 180px; }
 .card h2 {
   font-size: clamp(38px, 3.6vw, 56px);
   line-height: 1.02;
@@ -524,7 +509,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   .hero { align-items: flex-end; padding: 96px var(--m) 90px; }
   .hero-in { width: 100%; max-width: 560px; }
   .mark { margin-bottom: 16px; font-size: 17px; }
-  h1 { font-size: clamp(40px, 11.4vw, 64px); }
+  h1 { font-size: clamp(28px, 7.6vw, 48px); }
   .sub { margin-top: 14px; font-size: 19px; }
   .hero .btn { margin-top: 24px; }
   .dotpill { --ic: 46px; }
@@ -563,7 +548,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; transition-delay: 0s !important; }
   .js .talk .say.dot, .js .talk .say.mail { transform: none; filter: none; }
-  .pop-ready .w, .pop-ready + .for-ex { opacity: 1; animation: none !important; }
+  .pick.swap .ai, .pick.swap .pick-name { opacity: 1; animation: none !important; }
 }
 </style>
 <script>document.documentElement.classList.add("js");</script>
@@ -614,8 +599,8 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   <section class="prime">
     <div class="pin">
       <div class="card">
-        <p class="big" data-pop="Letting {name} know where you are can make it much more useful.">Letting <span data-agent-text="name">your dot</span> know where you are can make it much more useful.</p>
-        <p class="for-ex">For example</p>
+        <p class="big">Letting <span data-agent-text="name">your dot</span> know where you are can make it much more useful.</p>
+        <p class="for-ex">For example:</p>
       </div>
     </div>
   </section>
@@ -815,9 +800,9 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   </div>
 </main>
 
-<script src="../assets/agent.js?v=4" defer></script>
-<script src="assets/ink-data.js?v=4" defer></script>
-<script src="assets/ink.js?v=4" defer></script>
-<script src="assets/site.js?v=4" defer></script>
+<script src="../assets/agent.js?v=5" defer></script>
+<script src="assets/ink-data.js?v=5" defer></script>
+<script src="assets/ink.js?v=5" defer></script>
+<script src="assets/site.js?v=5" defer></script>
 </body>
 </html>

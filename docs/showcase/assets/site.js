@@ -131,7 +131,7 @@
   }
 
   var heroReady = false, docked = 0, dockAt = "", lastT = 0;
-  var agent = { x: 0, y: 0, k: 0, top: 0, bottom: 0 };
+  var agent = { x: 0, y: 0, k: 0, top: 0, bottom: 0, align: 0 };
   function speakAt(t) {
     var best = { k: 0, n: 0 };
     for (var n = 1; n <= geo.heads.length; n++) {
@@ -143,10 +143,18 @@
   }
   function anchor(n) {
     var r = geo.heads[n - 1].getBoundingClientRect(), d = geo.dock;
-    return {
-      x: r.left + Math.max(geo.ic, d.f1 * pillLoose / 100) / 2,
-      y: r.bottom + (geo.tall ? 14 : 20) + geo.ic + 5 + d.f1 * pillRatio / 2
-    };
+    var pw = Math.max(geo.ic, d.f1 * pillLoose / 100);
+    var headH = geo.ic + 5 + d.f1 * pillRatio / 2;
+    if (geo.tall) {
+      if (n === 2) return { x: geo.vw - 24 - pw / 2, y: 98 + headH, align: 1 };
+      if (n === 3) return { x: geo.vw * 0.5, y: 126 + headH, align: 0.5 };
+      if (n === 4) return { x: Math.min(geo.vw - 24 - pw / 2, geo.vw * 0.7), y: 102 + headH, align: 0.75 };
+      return { x: 24 + pw / 2, y: 108 + headH, align: 0 };
+    }
+    if (n === 2) return { x: geo.vw - Math.max(150, geo.vw * 0.14), y: Math.min(geo.vh - 200, Math.max(240, geo.vh * 0.58)) + headH, align: 1 };
+    if (n === 3) return { x: geo.vw - Math.max(150, geo.vw * 0.15), y: Math.max(115, geo.vh * 0.17) + headH, align: 1 };
+    if (n === 4) return { x: Math.max(geo.col + 90, geo.vw * 0.56), y: Math.max(100, geo.vh * 0.18) + headH, align: 0.5 };
+    return { x: r.left + pw / 2, y: r.bottom + 20 + headH, align: 0 };
   }
   function dock() {
     if (!geo || !pill || !word) return;
@@ -182,6 +190,7 @@
     agent.x = cx;
     agent.y = yc;
     agent.k = sp.k;
+    agent.align = A ? A.align : 0.5;
     agent.top = yc - h / 2 - 5 - geo.ic / 2;
     agent.bottom = yc + h / 2;
     pill.classList.toggle("afloat", sp.k > 0.5);
@@ -275,7 +284,8 @@
   function follow(b, t, vw) {
     if (b.kind === "you" || t < b.from - 0.2 || (b.st !== "on" && !b.on && t > b.to + 0.3)) return;
     var M = 12;
-    var left = agent.x - (b.w / 2 + (30 - b.w / 2) * agent.k);
+    var off = 30 + Math.max(0, b.w - 60) * agent.align;
+    var left = agent.x - (b.w / 2 + (off - b.w / 2) * agent.k);
     left = Math.min(Math.max(left, M), vw - M - b.w);
     var top = agent.bottom + 14;
     var tx = Math.round(Math.min(Math.max(agent.x - left, 18), b.w - 18));
