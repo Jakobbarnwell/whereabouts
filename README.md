@@ -4,6 +4,8 @@ Self-hosted live location MCP server for ChatGPT Dot on Cloudflare Workers Free 
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Jakobbarnwell/whereabouts)
 
+[Setup guide and live preview](https://jakobbarnwell.github.io/whereabouts/)
+
 ## Capabilities
 
 - **`user_location` (read-only tool):** Returns semantic whereabouts (`neighborhood`, `street`, `city`, `country`, `timezone`, `local_time`, `dwell_minutes`, `motion`) plus optional stop history and `country_days`. Raw coordinates are omitted unless Dot explicitly passes `include_coordinates: true` in Normal mode.
