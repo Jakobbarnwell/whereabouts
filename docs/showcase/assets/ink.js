@@ -150,8 +150,9 @@
 
   var TL = {
     pin: 0.7,
-    ring: [1.0, 1.1],
-    walk1: [1.06, 1.5],
+    ring: [1.06, 1.16],
+    walk1: [1.18, 1.58],
+    ask: 2.0,
     route: [2.02, 2.18],
     cafe: 2.16,
     walk2: [2.3, 2.62],
@@ -161,21 +162,21 @@
     land: [4.43, 4.48],
     train: [4.5, 4.62],
     hotel: [4.6, 4.69],
-    end: 5.2
+    end: 6.2
   };
   TL.fire = TL.walk1[0] + (TL.walk1[1] - TL.walk1[0]) * shopPath.enter(P.shop, RING) / shopPath.len;
   TL.dry = [TL.fire + 0.1, TL.fire + 0.24];
-  TL.said = { fire: TL.fire + 0.015, cafe: TL.cafe, dwell: TL.dwell[1], land: TL.land[0] + 0.02 };
+  TL.said = { set: 1.03, fire: TL.fire + 0.015, cafe: TL.cafe, dwell: TL.dwell[1], land: TL.land[0] + 0.02 };
 
   function snap(t) {
     if (t < 0.75) return 0;
-    if (t >= 4.75) return TL.end;
+    if (t >= 5.75) return TL.end;
     return Math.floor(t + 0.25) + 0.69;
   }
 
   var CAMS = [
     [0, { x: 420, y: -250, w: 2100 }],
-    [0.22, { x: 420, y: -250, w: 2100 }],
+    [0.62, { x: 420, y: -250, w: 2100 }],
     [0.98, { x: 87, y: -12, w: 1150 }],
     [1.72, { x: 87, y: -12, w: 1150 }],
     [1.98, { x: 206, y: 73, w: 720 }],
@@ -188,8 +189,8 @@
     [4.56, { x: HANEDA[0] - 2800, y: HANEDA[1] + 4600, w: 19000 }],
     [4.68, { x: HOTEL[0] + 250, y: HOTEL[1] + 150, w: 1500 }],
     [4.74, { x: HOTEL[0] + 250, y: HOTEL[1] + 150, w: 1500 }],
-    [5.0, { x: 5.0e6, y: 0.5e6, w: 14.5e6 }],
-    [99, { x: 5.0e6, y: 0.5e6, w: 14.5e6 }]
+    [5.0, { x: 5.0e6, y: 0.55e6, w: 13.6e6 }],
+    [99, { x: 5.0e6, y: 0.55e6, w: 13.6e6 }]
   ];
   var camFns = [];
   for (var ci = 0; ci < CAMS.length - 1; ci++) camFns.push(zoomPath(CAMS[ci][1], CAMS[ci + 1][1]));
@@ -423,6 +424,7 @@
   var DEEP = hex("#22495a");
   var WARM = hex("#a5643f");
   var WHITE = hex("#fdfcf8");
+  var CROWD = hex("#55606a");
   var ABS_BLUE = [1.55, 0.92, 0.7];
   var ABS_WARM = [0.26, 0.95, 1.3];
 
@@ -702,10 +704,40 @@
   function create(canvas, opts) {
     opts = opts || {};
     var R = new Renderer(canvas);
+    var src = {};
     BASE.forEach(function (b) {
       b.col = mix3(PAPER, b.color || INK, b.ink);
-      R.addLayer(b.name, b.src(), b.origin);
+      src[b.name] = b.src();
+      R.addLayer(b.name, src[b.name], b.origin);
     });
+    var seed = 20261;
+    function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+    function crowd(lines, o, c, rad, n) {
+      var pool = [], total = 0;
+      lines.forEach(function (l) {
+        var m = l[l.length >> 1];
+        if (Math.hypot(m[0] + o[0] - c[0], m[1] + o[1] - c[1]) > rad) return;
+        var path = new Path(l.map(function (q) { return [q[0] + o[0], q[1] + o[1]]; }));
+        if (path.len < 60) return;
+        pool.push(path);
+        total += path.len;
+      });
+      var out = [];
+      for (var i = 0; i < n && pool.length; i++) {
+        var r = rnd() * total, j = 0;
+        while (j < pool.length - 1 && r > pool[j].len) { r -= pool[j].len; j++; }
+        var still = rnd() < 0.2;
+        out.push({ path: pool[j], d: rnd() * pool[j].len, v: still ? 0 : (rnd() < 0.5 ? -1 : 1) * (9 + rnd() * 11), a: 0.75 + rnd() * 0.25 });
+      }
+      return out;
+    }
+    var crowdParis = crowd(src.p3.concat(src.p2), [0, 0], [260, -140], 2000, 170);
+    var crowdTokyo = crowd(src.t3.concat(src.t2), SHIBUYA, HOTEL, 1050, 80);
+    function walker(q, c) {
+      if (!q.v) return q.path.at(q.d);
+      var L = q.path.len, m = ((q.d + q.v * c) % (2 * L) + 2 * L) % (2 * L);
+      return q.path.at(m < L ? m : 2 * L - m);
+    }
     R.addLayer("shop", [shopPath.pts]);
     R.addLayer("cafe", [cafePath.pts]);
     R.addLayer("work", [workPath.pts]);
@@ -716,7 +748,7 @@
       target: 0, t: 0, clock: 0, last: 0, born: 0,
       reduced: !!opts.reduced, running: false, raf: 0, dirty: true,
       W: 1, H: 1, k: 1, fx: 0, fy: 0, wide: true,
-      holds: [], hold: null, seed: 4242
+      seed: 4242
     };
     var trailCol = mix3(PAPER, INK, 0.75);
     var routeCol = mix3(PAPER, DEEP, 0.9);
@@ -744,6 +776,10 @@
 
     function camera(t) {
       var c = camAt(t), x = c.x, w = c.w;
+      if (!S.reduced && t < 1) {
+        var iz = 1 - ease(sat((S.clock - S.born - 1.1) / 2.6));
+        w *= 1 + 0.32 * iz * (1 - sat(t / 0.62));
+      }
       if (!S.wide) {
         var g = smooth(1.5e6, 8e6, w);
         x += (5.05e6 - x) * g;
@@ -774,7 +810,8 @@
       lines.push({ name: "flight", color: routeCol, alpha: 0.9 * (0.3 + 0.7 * smooth(20e3, 300e3, w)), width: 1.6, prog: span(t, TL.fly) * flightPath.len, dash: 9 / cam.s });
       lines.push({ name: "train", color: trailCol, alpha: 0.85 * (1 - smooth(60e3, 200e3, w)), width: 1.5, prog: span(t, TL.train) * trainPath.len, dash: Math.max(7, 6 / cam.s) });
 
-      marks.push({ x: P.home[0], y: P.home[1], r: 70, min: 5, grow: live ? ease(sat((age - 0.5) / 2.4)) : 1, dens: 0.6, col: [1, 0], seed: 0.13 });
+      var found = live ? ease(sat((age - 1.7) / 0.7)) : 1;
+      marks.push({ x: P.home[0], y: P.home[1], r: 70, min: 5, grow: live ? ease(sat((age - 2.4) / 2.6)) : 1, dens: 0.6, col: [1, 0], seed: 0.13 });
       if (t >= TL.ring[0]) {
         var dryK = span(t, TL.dry);
         var flash = t >= TL.fire ? 1 - span(t, [TL.fire, TL.fire + 0.1]) : 0;
@@ -786,47 +823,49 @@
       if (t >= TL.dwell[0]) marks.push({ x: P.work[0], y: P.work[1], r: 90, min: 6, grow: ease(span(t, TL.dwell)), dens: 0.62, col: [1, 0], seed: 0.37 });
       if (t >= TL.land[0]) marks.push({ x: P.haneda[0], y: P.haneda[1], r: 2300, min: 8, grow: 1 - Math.pow(1 - span(t, TL.land), 3), dens: 0.55, col: [0, 1], seed: 0.71 });
       if (t >= TL.hotel[0]) marks.push({ x: P.hotel[0], y: P.hotel[1], r: 110, min: 5, grow: ease(span(t, TL.hotel)), dens: 0.62, col: [1, 0], seed: 0.91 });
-      S.holds.forEach(function (hb) {
-        var g = sat(((hb.ended !== null && !hb.done ? hb.ended : S.clock) - hb.born) / 2.2);
-        var hd = 0.58;
-        if (hb.ended !== null && !hb.done) hd *= 1 - sat((S.clock - hb.ended) / 0.6);
-        if (hb.fade !== null) hd *= 1 - sat((S.clock - hb.fade) / 1.2);
-        marks.push({ x: hb.x, y: hb.y, r: hb.r, min: 3, grow: 0.04 + 0.96 * ease(g), dens: hd, col: [1, 0], seed: hb.seed });
-      });
 
       function marker(p, a) {
         if (a > 0.004) points.push({ p: p, size: 13, color: DEEP, border: 0.62, hollow: true, alpha: a * 0.9 });
       }
       var near = 1 - smooth(8e3, 30e3, w);
-      marker(P.shop, window01(t, 0.6, 2.75, 0.05) * near);
+      marker(P.shop, window01(t, 1.02, 2.75, 0.04) * near);
       marker(P.cafe, window01(t, TL.route[0] + 0.06, 3.72, 0.05) * near);
       marker(P.work, window01(t, 2.78, 4.1, 0.05) * near);
       marker(P.hotel, window01(t, TL.train[0], 9, 0.05) * (1 - smooth(40e3, 120e3, w)));
 
       var you = youAt(t);
-      var youA = live ? sat((age - 0.35) / 0.5) : 1;
-      var youVis = youA * (1 - smooth(4.86, 4.98, t));
-      if (live && youVis > 0.01) {
+      if (live && t < TL.walk1[0] && age < 1.7) you = shopPath.at(30 * (1 - ease(sat(age / 1.7))));
+      var youA = live ? sat((age - 0.2) / 0.8) : 1;
+      var youVis = youA * (1 - smooth(5.86, 5.98, t));
+      var crowdK = 1 - smooth(3500, 6500, w);
+      var cSize = S.wide ? 10.5 : 9.5;
+      if (crowdK > 0.01) {
+        var cc = live ? S.clock : 0, cA = crowdK * youA * (0.9 - 0.38 * found);
+        var list = t < 4.3 ? crowdParis : t > 4.45 ? crowdTokyo : [];
+        for (var ci = 0; ci < list.length; ci++) {
+          points.push({ p: walker(list[ci], cc), size: cSize, color: CROWD, ring: WHITE, border: 0.7, alpha: cA * list[ci].a });
+        }
+      }
+      if (live && found > 0 && age < 3.4) {
+        var fp = sat((age - 2.0) / 1.3);
+        if (fp > 0 && fp < 1) points.push({ p: you, size: 16 + 120 * ease(fp), color: DEEP, border: 0.92, hollow: true, alpha: 0.55 * Math.pow(1 - fp, 1.4) * youVis });
+      }
+      if (live && youVis > 0.01 && age > 3.4) {
         var ph = ((S.clock + 1.2) % 3.6) / 3.6;
         points.push({ p: you, size: 15 + 62 * ease(ph), color: DEEP, border: 0.9, hollow: true, alpha: 0.38 * Math.pow(1 - ph, 1.6) * youVis });
       }
+      [TL.ask, TL.dwell[1]].forEach(function (at) {
+        var pk = t >= at ? span(t, [at, at + 0.09]) : 0;
+        if (pk > 0 && pk < 1) points.push({ p: you, size: 16 + 110 * ease(pk), color: DEEP, border: 0.92, hollow: true, alpha: 0.6 * Math.pow(1 - pk, 1.3) * youVis });
+      });
       var fk = t >= TL.fire ? span(t, [TL.fire, TL.fire + 0.08]) : 0;
       if (fk > 0 && fk < 1) points.push({ p: P.shop, size: 2 * RING * cam.s * (1 + 0.35 * fk), color: DEEP, border: 0.96, hollow: true, alpha: 0.5 * (1 - fk) });
       var lk = t >= TL.land[0] ? span(t, [TL.land[0], TL.land[0] + 0.07]) : 0;
       if (lk > 0 && lk < 1) points.push({ p: P.haneda, size: 20 + 170 * lk, color: WARM, border: 0.93, hollow: true, alpha: 0.6 * (1 - lk) });
-      points.push({ p: you, size: 21, color: INK, alpha: 0.14 * youVis });
-      points.push({ p: you, size: 16, color: DEEP, ring: WHITE, border: 0.58, alpha: youVis });
+      points.push({ p: you, size: 21, color: INK, alpha: 0.14 * youVis * found });
+      points.push({ p: you, size: cSize + (16 - cSize) * found, color: mix3(CROWD, DEEP, found), ring: WHITE, border: 0.7 - 0.12 * found, alpha: youVis * (0.6 + 0.4 * found) });
 
-      return { cam: cam, lines: lines, marks: marks, points: points, you: you };
-    }
-
-    function holdsBusy() {
-      if (S.hold) return true;
-      for (var i = 0; i < S.holds.length; i++) {
-        var h = S.holds[i], ref = h.fade !== null ? h.fade : h.ended !== null ? h.ended : h.born;
-        if (S.clock - ref < 2.4) return true;
-      }
-      return false;
+      return { cam: cam, lines: lines, marks: marks, points: points, you: you, found: found };
     }
 
     function frame(now) {
@@ -844,7 +883,7 @@
         S.t += (S.target - S.t) * (1 - Math.exp(-dt * 7.5));
         if (Math.abs(S.target - S.t) < 0.0004) S.t = S.target;
       }
-      if (S.t !== prev || S.dirty || !S.reduced || holdsBusy()) {
+      if (S.t !== prev || S.dirty || !S.reduced) {
         S.dirty = false;
         current = scene(S.t);
         R.draw(current);
@@ -886,46 +925,10 @@
       },
       info: function () {
         var cam = current ? current.cam : camera(S.t);
-        var out = { t: S.t, w: cam.w, wide: S.wide, at: {} };
+        var out = { t: S.t, w: cam.w, wide: S.wide, found: current ? current.found : 1, at: {} };
         for (var key in P) out.at[key] = project(cam, P[key]);
         out.at.you = project(cam, current ? current.you : youAt(S.t));
         return out;
-      },
-      holdStart: function (x, y) {
-        var cam = current ? current.cam : camera(S.t);
-        S.seed = (S.seed * 9301 + 49297) % 233280;
-        var hb = {
-          x: cam.x + (x - S.W / 2 - cam.fx) / cam.s,
-          y: cam.y - (y - S.H / 2 + cam.fy) / cam.s,
-          r: (S.wide ? 46 : 40) / cam.s, born: S.clock, ended: null, done: false, fade: null, seed: S.seed / 233280 + 0.1
-        };
-        var kept = S.holds.filter(function (h) { return h.done && h.fade === null; });
-        if (kept.length >= 10) kept[0].fade = S.clock;
-        S.holds = S.holds.filter(function (h) {
-          if (h.fade !== null) return S.clock - h.fade < 1.3;
-          if (h.ended !== null && !h.done) return S.clock - h.ended < 0.7;
-          return true;
-        });
-        S.holds.push(hb);
-        S.hold = hb;
-        S.dirty = true;
-        return [hb.x, hb.y];
-      },
-      holdTick: function () {
-        var hb = S.hold;
-        if (!hb) return -1;
-        var g = sat((S.clock - hb.born) / 2.2);
-        if (g >= 1) hb.done = true;
-        return g;
-      },
-      holdEnd: function () {
-        var hb = S.hold;
-        if (!hb) return false;
-        if (!hb.done && S.clock - hb.born >= 2.2) hb.done = true;
-        if (!hb.done) hb.ended = S.clock;
-        S.hold = null;
-        S.dirty = true;
-        return hb.done;
       },
       project: function (p) { return project(current ? current.cam : camera(S.t), p); }
     };

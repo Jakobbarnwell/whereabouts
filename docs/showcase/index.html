@@ -94,7 +94,8 @@ ol, ul { padding: 0; list-style: none; }
   will-change: transform;
 }
 .tag.on { opacity: 1; }
-.tag.clock, .tag.note { font-variant-numeric: tabular-nums; background: var(--deep); color: #f4f2ea; box-shadow: 0 8px 18px -10px rgba(34, 73, 90, 0.8); }
+.tag.you { color: #f4f2ea; background: var(--deep); font-weight: 600; box-shadow: 0 8px 18px -10px rgba(34, 73, 90, 0.8); }
+.tag.clock { font-variant-numeric: tabular-nums; background: var(--deep); color: #f4f2ea; box-shadow: 0 8px 18px -10px rgba(34, 73, 90, 0.8); }
 
 .gh {
   position: fixed;
@@ -165,28 +166,10 @@ h1 {
 .js .hero-in > :nth-child(2) { animation-delay: 0.08s; }
 .js .hero-in > :nth-child(3) { animation-delay: 0.16s; }
 .js .hero-in > :nth-child(4) { animation-delay: 0.24s; }
-.js .hero-in > :nth-child(5) { animation-delay: 0.6s; }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 
-.hint {
-  position: absolute;
-  left: var(--m);
-  bottom: 34px;
-  display: none;
-  align-items: center;
-  gap: 12px;
-  max-width: calc(var(--col) - var(--m));
-  font-size: 15px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-.live .hero > .hint { display: flex; }
-.hint .drop { flex: none; position: relative; width: 26px; height: 26px; border-radius: 50%; border: 1.5px dashed rgba(34, 73, 90, 0.45); }
-.hint .drop::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: rgba(34, 73, 90, 0.5); transform: scale(0.2); animation: fill 3.2s var(--ease) infinite; }
-@keyframes fill { 0%, 18% { transform: scale(0.2); opacity: 0.9; } 70% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(1); opacity: 0; } }
-.hint .t-touch { display: none; }
-@media (hover: none) { .hint .t-mouse { display: none; } .hint .t-touch { display: inline; } }
-
+.prime { position: relative; height: 200vh; height: 200svh; }
+.card > .big { margin: 0; font-size: clamp(30px, 3.3vw, 50px); line-height: 1.12; font-weight: 500; letter-spacing: -0.03em; color: var(--ink); text-wrap: balance; }
 .ch { position: relative; height: 260vh; height: 260svh; }
 .ch.long { height: 300vh; height: 300svh; }
 .pin { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; align-items: center; padding: 80px var(--m); }
@@ -212,17 +195,72 @@ h1 {
   backdrop-filter: blur(18px) saturate(1.4);
 }
 .say.dot b { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--deep); margin-bottom: 4px; }
-.say.dot b::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle, #fdfcf8 0 25%, var(--deep) 29%); }
-.js .say.dot { opacity: 0; transform: translateY(12px) scale(0.97); filter: blur(5px); transition: opacity 0.45s var(--ease), transform 0.55s var(--ease), filter 0.45s var(--ease); }
-.js .say.dot.on { opacity: 1; transform: none; filter: none; }
+.say.dot b::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--ink); }
+.fx-only { display: none; }
+.lnk { display: block; }
+.lnk small { display: block; font-size: 0.8em; opacity: 0.72; margin-bottom: 1px; }
+.lnk span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+.dotpill { position: fixed; left: 0; top: 0; z-index: 10; display: none; font-weight: 500; line-height: normal; white-space: nowrap; color: var(--ink); pointer-events: none; will-change: transform; --e: 1; }
+.live .dotpill { display: block; visibility: hidden; }
+.live .dotpill.on { visibility: visible; }
+.dotpill .lb { position: relative; display: block; }
+.dotpill .bg {
+  position: absolute;
+  inset: calc(var(--e) * -12px) calc(var(--e) * -17px) calc(var(--e) * -12px) calc(var(--e) * -39px);
+  border-radius: 999px;
+  background: rgba(253, 252, 248, 0.6);
+  box-shadow: 0 0 0 1px rgba(29, 42, 49, 0.08), 0 8px 24px -14px rgba(29, 42, 49, 0.35);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  opacity: var(--e);
+}
+.dotpill i { position: absolute; top: 50%; left: calc(var(--e) * -26px); width: calc(var(--e) * 16px); height: calc(var(--e) * 16px); margin-top: calc(var(--e) * -8px); border-radius: 50%; background: var(--ink); }
+.dotpill i::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1.5px solid var(--ink); opacity: 0; }
+.dotpill.speak i::after { animation: speak 1.1s var(--ease); }
+.docking h1 .dw { visibility: hidden; }
+@keyframes speak { 0% { transform: scale(0.7); opacity: 0.7; } 100% { transform: scale(2.4); opacity: 0; } }
+
+.talkfx { position: fixed; inset: 0; z-index: 4; pointer-events: none; display: none; overflow: hidden; }
+.live .talkfx { display: block; }
+.live .talk { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.fx { position: absolute; left: 0; top: 0; will-change: transform; }
+.fx-b {
+  position: relative;
+  width: max-content;
+  max-width: min(310px, calc(100vw - 32px));
+  padding: 12px 17px 13px;
+  border-radius: 20px;
+  font-size: 16px;
+  line-height: 1.4;
+  opacity: 0;
+  transform: scale(0.82);
+  filter: blur(4px);
+  transition: opacity 0.3s ease, transform 0.5s var(--ease), filter 0.3s ease;
+}
+.fx.on .fx-b { opacity: 1; transform: none; filter: none; }
+.fx-b::after { content: ""; position: absolute; left: var(--tx, 24px); width: 12px; height: 12px; margin-left: -6px; border-radius: 2px; background: inherit; transform: rotate(45deg); }
+.fx.you .fx-b { color: #f5f3eb; background: var(--deep); box-shadow: 0 14px 30px -16px rgba(34, 73, 90, 0.9); }
+.fx.up .fx-b::after { bottom: -5px; }
+.fx.down .fx-b::after { top: -5px; }
+.fx.dot { left: max(var(--m), env(safe-area-inset-left)); top: calc(max(16px, env(safe-area-inset-top)) + 56px); }
+.fx.dot .fx-b { color: var(--ink); background: #fbfaf5; box-shadow: 0 0 0 1px rgba(29, 42, 49, 0.06), 0 18px 36px -18px rgba(34, 73, 90, 0.5); transform-origin: 20px -10px; }
+.fx.dot .fx-b::after { top: -5px; --tx: 21px; box-shadow: -1px -1px 0 0 rgba(29, 42, 49, 0.05); }
+.js .talk .say.dot { opacity: 0; transform: translateY(12px) scale(0.97); filter: blur(5px); transition: opacity 0.45s var(--ease), transform 0.55s var(--ease), filter 0.45s var(--ease); }
+.js .talk .say.dot.on { opacity: 1; transform: none; filter: none; }
 
 .rest { position: relative; }
 .sec { padding: clamp(96px, 16vh, 170px) var(--m); }
 .sec h2 { font-size: clamp(40px, 4.6vw, 72px); line-height: 1; font-weight: 500; letter-spacing: -0.04em; }
 
 .how .lead { margin-top: 28px; max-width: 17em; font-size: clamp(28px, 3.2vw, 48px); line-height: 1.14; letter-spacing: -0.025em; color: var(--ink); text-wrap: balance; }
+.ways { margin-top: 56px; counter-reset: w; border-top: 1px solid var(--line); }
+.ways li { counter-increment: w; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 22px clamp(32px, 5vw, 96px); align-items: center; padding: 36px 0; border-bottom: 1px solid var(--line); }
+.ways h3 { display: flex; align-items: baseline; gap: 20px; font-size: clamp(24px, 2.3vw, 34px); line-height: 1.14; font-weight: 500; letter-spacing: -0.022em; text-wrap: balance; }
+.ways h3::before { content: counter(w); flex: none; min-width: 0.9em; font-size: 0.7em; color: var(--deep); font-variant-numeric: tabular-nums; }
+.ex { display: grid; gap: 10px; max-width: 30em; }
 .more {
-  margin-top: 36px;
+  margin-top: 40px;
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -361,9 +399,11 @@ html:not(.js) .more { display: none; }
   h1 { font-size: clamp(40px, 11.4vw, 64px); }
   .sub { margin-top: 14px; font-size: 19px; }
   .hero .btn { margin-top: 24px; }
-  .hint { position: static; margin-top: 22px; font-size: 14px; max-width: none; }
-  .live .hero > .hint { display: none; }
-  .live .hero-in .hint { display: flex; }
+  .dotpill .bg { inset: calc(var(--e) * -10.5px) calc(var(--e) * -15px) calc(var(--e) * -10.5px) calc(var(--e) * -35px); }
+  .dotpill i { left: calc(var(--e) * -23px); width: calc(var(--e) * 14px); height: calc(var(--e) * 14px); margin-top: calc(var(--e) * -7px); }
+  .fx.dot { top: calc(max(16px, env(safe-area-inset-top)) + 50px); }
+  .fx.dot .fx-b::after { --tx: 19px; }
+  .fx.dot .fx-b { transform-origin: 19px -10px; }
   .pin { align-items: flex-end; padding: 80px var(--m) 28px; }
   .card { width: 100%; }
   .card h2 { font-size: clamp(30px, 8.4vw, 44px); }
@@ -372,7 +412,10 @@ html:not(.js) .more { display: none; }
   .say { font-size: 15px; padding: 10px 14px 11px; border-radius: 18px; }
   .say.dot b { font-size: 12px; margin-bottom: 2px; }
   .gh { height: 38px; font-size: 14px; padding: 0 14px 0 11px; }
-  .flow, .steps { grid-template-columns: 1fr; }
+  .flow, .steps, .ways li { grid-template-columns: 1fr; }
+  .ways { margin-top: 36px; }
+  .ways li { padding: 28px 0; }
+  .ways h3 { gap: 14px; font-size: 23px; }
   .flow { gap: 36px; padding-top: 40px; }
   .flow::before { top: 60px; bottom: 60px; left: 19px; right: auto; border-top: 0; border-left: 1.5px dashed rgba(34, 73, 90, 0.35); }
   .flow li { padding-left: 62px; }
@@ -387,13 +430,9 @@ html:not(.js) .more { display: none; }
   .foot { flex-direction: column; align-items: flex-start; }
 }
 
-@media (min-width: 760px) and (min-aspect-ratio: 9/10) {
-  .hero-in .hint { display: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; transition-delay: 0s !important; }
-  .js .say.dot { transform: none; filter: none; }
+  .js .talk .say.dot { transform: none; filter: none; }
 }
 </style>
 <script>document.documentElement.classList.add("js");</script>
@@ -410,7 +449,7 @@ html:not(.js) .more { display: none; }
 </div>
 <div class="veil" aria-hidden="true"></div>
 <div class="tags" id="tags" aria-hidden="true">
-  <span class="tag" data-tag="home">Home</span>
+  <span class="tag you" data-tag="you">You</span>
   <span class="tag" data-tag="shop">Parcel shop</span>
   <span class="tag" data-tag="cafe">Café Charbon</span>
   <span class="tag" data-tag="work">Work</span>
@@ -419,34 +458,43 @@ html:not(.js) .more { display: none; }
   <span class="tag" data-tag="haneda">Haneda</span>
   <span class="tag" data-tag="hotel">Hotel</span>
   <span class="tag clock" data-tag="clock"><span>0</span> min</span>
-  <span class="tag note" data-tag="note">Dot noticed</span>
 </div>
 
 <a class="gh" href="https://github.com/Jakobbarnwell/whereabouts" aria-label="Whereabouts on GitHub">
   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
   GitHub
 </a>
+<div class="dotpill" aria-hidden="true"><span class="bg"></span><i></i><span class="lb">Dot</span></div>
+<div class="talkfx" id="talkfx" aria-hidden="true"></div>
 
 <main>
   <header class="hero" id="top">
     <div class="hero-in">
       <p class="mark"><i></i>Whereabouts</p>
-      <h1>Let Dot know where you are</h1>
+      <h1>Let your <span class="dw">Dot</span> know where you are</h1>
       <p class="sub">Free, open-source and private.</p>
       <a class="btn" href="#install">Set it up</a>
-      <p class="hint"><span class="drop"></span><span><span class="t-mouse">Rest your pointer anywhere on the map.</span><span class="t-touch">Press and hold anywhere on the map.</span> Dot only notices places where you stay.</span></p>
+      <p class="say dot fx-only" data-fx="hero"><b>Dot</b>You're on Rue du Général Blaise in Paris.</p>
     </div>
-    <p class="hint"><span class="drop"></span><span><span class="t-mouse">Rest your pointer anywhere on the map.</span><span class="t-touch">Press and hold anywhere on the map.</span> Dot only notices places where you stay.</span></p>
   </header>
+
+  <section class="prime">
+    <div class="pin">
+      <div class="card">
+        <p class="big">Letting Dot know where you are can make it much more useful.</p>
+      </div>
+    </div>
+  </section>
 
   <section class="ch" data-ch="1" aria-labelledby="c1">
     <div class="pin">
       <div class="card">
         <h2 id="c1">Remember the parcel</h2>
-        <p>Ask once. Dot reminds you as you near the shop, then the reminder removes itself.</p>
+        <p>Share a tracking link. Dot sets an area around the pickup shop and speaks up when you walk in. Then the reminder removes itself.</p>
         <div class="talk">
-          <p class="say you">Remind me about my parcel when I'm near the shop.</p>
-          <p class="say dot" data-said="fire"><b>Dot</b>You're close to the parcel shop. Your pickup code is 849201.</p>
+          <p class="say you"><span class="lnk"><small>Tracking link</small><span>Your parcel is ready for pickup</span></span></p>
+          <p class="say dot" data-said="set"><b>Dot</b>It's waiting at a shop near home. I'll tell you when you're close.</p>
+          <p class="say dot" data-said="fire"><b>Dot</b>You're near the parcel shop. It's open until 7, so you can grab it now.</p>
         </div>
       </div>
     </div>
@@ -456,7 +504,7 @@ html:not(.js) .more { display: none; }
     <div class="pin">
       <div class="card">
         <h2 id="c2">Find something nearby</h2>
-        <p>Ask what's around. Dot already knows which street you're on.</p>
+        <p>Ask something where your location matters. Dot checks where you are before it answers.</p>
         <div class="talk">
           <p class="say you">Somewhere good for a coffee?</p>
           <p class="say dot" data-said="cafe"><b>Dot</b>Café Charbon is a 6-minute walk up Rue Oberkampf.</p>
@@ -469,10 +517,9 @@ html:not(.js) .more { display: none; }
     <div class="pin">
       <div class="card">
         <h2 id="c3">Arrive at work</h2>
-        <p>Dot hears about a place once you've stayed about 10 minutes. Passing through stays quiet.</p>
+        <p>After staying in a location for more than 10 minutes, Dot gets an updated location.</p>
         <div class="talk">
-          <p class="say you">I need to call the bank before 11 today.</p>
-          <p class="say dot" data-said="dwell"><b>Dot</b>You've settled in at work. Good moment to call the bank?</p>
+          <p class="say dot" data-said="dwell"><b>Dot</b>You're at work. Your dentist at 2 is 25 minutes from here, so I'll nudge you at 1:30.</p>
         </div>
       </div>
     </div>
@@ -484,9 +531,16 @@ html:not(.js) .more { display: none; }
         <h2 id="c4">Land somewhere new</h2>
         <p>Arrive in another country and Dot knows straight away.</p>
         <div class="talk">
-          <p class="say you">Flying to Tokyo tonight!</p>
           <p class="say dot" data-said="land"><b>Dot</b>Welcome to Tokyo. Your hotel in Shibuya is about 40 minutes by train.</p>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch" data-ch="5" aria-labelledby="c5">
+    <div class="pin">
+      <div class="card">
+        <h2 id="c5" class="wide-h">Dot knows where you are, and where you go.</h2>
       </div>
     </div>
   </section>
@@ -494,7 +548,29 @@ html:not(.js) .more { display: none; }
   <div class="rest" id="rest">
     <section class="sec how" id="how" aria-labelledby="how-h">
       <h2 id="how-h">How it works</h2>
-      <p class="lead">It gives your Dot your updated location every time you move somewhere new.</p>
+      <p class="lead">Your Dot gets your location in three ways.</p>
+      <ol class="ways">
+        <li>
+          <h3>You settle somewhere for more than 10 minutes</h3>
+          <div class="ex">
+            <p class="say dot"><b>Dot</b>You're in Montmartre tonight. The last metro home leaves Abbesses at 00:41.</p>
+          </div>
+        </li>
+        <li>
+          <h3>You ask something where your location matters</h3>
+          <div class="ex">
+            <p class="say you">Will I need an umbrella?</p>
+            <p class="say dot"><b>Dot</b>Not today. It stays dry in Paris until tomorrow morning.</p>
+          </div>
+        </li>
+        <li>
+          <h3>You enter or leave an area Dot is watching</h3>
+          <div class="ex">
+            <p class="say you">I need milk on the way home.</p>
+            <p class="say dot"><b>Dot</b>I'll remind you when you leave work.</p>
+          </div>
+        </li>
+      </ol>
       <button class="more" type="button" aria-expanded="false" aria-controls="flow">Learn more<i aria-hidden="true"></i></button>
       <div class="drawer" id="flow">
         <div>
@@ -541,7 +617,7 @@ html:not(.js) .more { display: none; }
           <div class="act"><a class="tl" href="https://chatgpt.com/plugins">Open ChatGPT plugins</a></div>
         </li>
       </ol>
-      <p class="then">That's it. Try telling Dot: <q>Remind me about my parcel when I'm near the shop.</q></p>
+      <p class="then">That's it. Next time a parcel is on its way, send Dot the tracking link.</p>
     </section>
 
     <section class="sec faq-sec" id="questions" aria-labelledby="faq-h">
@@ -553,7 +629,7 @@ html:not(.js) .more { display: none; }
         </details>
         <details name="faq">
           <summary>Will Dot message me every time I move?</summary>
-          <p>No. Dot only hears about a place once you've stayed about 10 minutes, or right away when you land in a new country. Most moves pass quietly.</p>
+          <p>No. Dot only hears about a place once you've stayed more than 10 minutes, or right away when you land in a new country. Most moves pass quietly.</p>
         </details>
         <details name="faq">
           <summary>Who else can see where I am?</summary>

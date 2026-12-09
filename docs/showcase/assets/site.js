@@ -6,36 +6,105 @@
   if (!Ink) return;
   var TL = Ink.timeline;
 
-  var hero = document.querySelector(".hero");
-  var chapters = Array.prototype.slice.call(document.querySelectorAll(".ch"));
+  function all(sel, el) { return Array.prototype.slice.call((el || document).querySelectorAll(sel)); }
+  function sat(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function span(t, r) { return sat((t - r[0]) / (r[1] - r[0])); }
+  function ease(v) { return v < 0.5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2; }
+
+  var chapters = all(".ch");
   var rest = document.getElementById("rest");
   var pin = document.querySelector(".pin");
-  var saids = Array.prototype.slice.call(document.querySelectorAll("[data-said]"));
-  var stills = Array.prototype.slice.call(document.querySelectorAll("#stills img"));
+  var saids = all("[data-said]");
+  var stills = all("#stills img");
   var tagEls = {};
-  Array.prototype.forEach.call(document.querySelectorAll("[data-tag]"), function (el) { tagEls[el.getAttribute("data-tag")] = el; });
+  all("[data-tag]").forEach(function (el) { tagEls[el.getAttribute("data-tag")] = el; });
   var clockNum = tagEls.clock.querySelector("span");
+  var pill = document.querySelector(".dotpill");
+  var word = document.querySelector("h1 .dw");
+  var gh = document.querySelector(".gh");
+  var fxRoot = document.getElementById("talkfx");
 
   var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   var tallQuery = window.matchMedia("(max-width: 759px), (max-aspect-ratio: 9/10)");
   var reduced = motion.matches;
 
-  function sat(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function span(t, r) { return sat((t - r[0]) / (r[1] - r[0])); }
+  function fill(into, el) {
+    Array.prototype.forEach.call(el.childNodes, function (n) {
+      if (n.nodeName !== "B") into.appendChild(n.cloneNode(true));
+    });
+  }
 
-  var geo = null;
+  var bubbles = [];
+  function addBubble(kind, src, from, to) {
+    var outer = document.createElement("div");
+    outer.className = "fx " + kind + (kind === "you" ? " up" : "");
+    var inner = document.createElement("div");
+    inner.className = "fx-b";
+    fill(inner, src);
+    outer.appendChild(inner);
+    fxRoot.appendChild(outer);
+    var b = { kind: kind, el: outer, inner: inner, from: from, to: to, on: false, w: 0, h: 0, x: 0, y: 0, mode: "up", tx: -1 };
+    bubbles.push(b);
+    return b;
+  }
+  var heroSay = document.querySelector("[data-fx=hero]");
+  var heroBubble = heroSay ? addBubble("dot", heroSay, -1, 0.64) : null;
+  chapters.forEach(function (c, i) {
+    var n = i + 1;
+    var says = all(".say", c);
+    says.forEach(function (el, k) {
+      var kind = el.classList.contains("you") ? "you" : "dot";
+      var key = el.getAttribute("data-said");
+      var to = n + 0.86;
+      for (var j = k + 1; j < says.length; j++) {
+        if (says[j].classList.contains("dot")) {
+          var next = TL.said[says[j].getAttribute("data-said")];
+          to = kind === "dot" ? next : Math.min(to, next + 0.3);
+          break;
+        }
+      }
+      addBubble(kind, el, key ? TL.said[key] : n - 0.04, to);
+    });
+  });
+
+  var geo = null, tagW = {};
   function measure() {
     tagW = {};
     var y = window.scrollY || window.pageYOffset || 0;
+    var vw = window.innerWidth;
+    var tall = tallQuery.matches;
     geo = {
       vh: window.innerHeight,
+      vw: vw,
+      tall: tall,
       pin: pin.offsetHeight || window.innerHeight,
       ch: chapters.map(function (c) {
         var r = c.getBoundingClientRect();
         return { top: r.top + y, h: r.height };
       }),
-      rest: rest.getBoundingClientRect().top + y
+      rest: rest.getBoundingClientRect().top + y,
+      col: tall ? 0 : Math.min(vw * 0.44, 620)
     };
+    var g = gh.getBoundingClientRect();
+    var wr = word.getBoundingClientRect();
+    geo.dock = {
+      f0: parseFloat(window.getComputedStyle(word).fontSize) || 60,
+      f1: tall ? 14 : 15,
+      x0: wr.left,
+      y0: wr.top + y + wr.height / 2,
+      x1: vw - g.right + (tall ? 35 : 39),
+      y1: g.top + g.height / 2,
+      bottom: g.bottom
+    };
+    var btn = document.querySelector(".hero .btn").getBoundingClientRect();
+    geo.heroEnd = btn.bottom + y - g.bottom;
+    bubbles.forEach(function (b) {
+      b.w = b.inner.offsetWidth;
+      b.h = b.inner.offsetHeight;
+      if (b.kind === "dot") b.rect = { x: b.el.offsetLeft, y: b.el.offsetTop, w: b.w, h: b.h };
+    });
+    dockAt = -1;
+    dock();
   }
 
   function storyT() {
@@ -49,12 +118,47 @@
       if (y < pinEnd) return i + 1 + TL.pin * (y - c.top) / Math.max(1, pinEnd - c.top);
       if (y < next) return i + 1 + TL.pin + (1 - TL.pin) * (y - pinEnd) / Math.max(1, next - pinEnd);
     }
-    return 5 + Math.min(0.2, (y - g.rest) / g.vh * 0.2);
+    return g.ch.length + 1 + Math.min(0.2, (y - g.rest) / g.vh * 0.2);
+  }
+
+  var heroReady = false, docked = 0, dockAt = -1;
+  function dock() {
+    if (!geo || !pill || !word) return;
+    var y = window.scrollY || window.pageYOffset || 0;
+    var p = reduced ? 1 : heroReady ? sat(y / Math.max(160, geo.vh * 0.26)) : 0;
+    if (!reduced && y < 1) p = 0;
+    var e = ease(sat((p - 0.45) / 0.55));
+    var key = Math.round(p * 1000) + (reduced ? 2000 : 0) + Math.round(y) * 4096;
+    if (key === dockAt) return;
+    dockAt = key;
+    docked = e;
+    var d = geo.dock;
+    var show = reduced || p > 0;
+    root.classList.toggle("docking", show && !reduced);
+    pill.classList.toggle("on", show);
+    if (!show) return;
+    var ey = ease(sat(p / 0.55)), ex = ease(sat((p - 0.3) / 0.7));
+    var fs = d.f0 + (d.f1 - d.f0) * ease(sat(p / 0.7));
+    var yc = reduced ? d.y1 : (d.y0 - y) + (d.y1 - (d.y0 - y)) * ey;
+    var x = reduced ? d.x1 : d.x0 + (d.x1 - d.x0) * ex;
+    var h = fs * pillRatio;
+    pill.style.fontSize = fs.toFixed(2) + "px";
+    pill.style.letterSpacing = (-0.04 * (1 - e)).toFixed(4) + "em";
+    pill.style.setProperty("--e", e.toFixed(4));
+    pill.style.transform = "translate3d(" + x.toFixed(1) + "px," + (yc - h / 2).toFixed(1) + "px,0)";
+  }
+  var pillRatio = 1.2;
+  function measurePill() {
+    if (!pill) return;
+    pill.style.fontSize = "100px";
+    var lb = pill.querySelector(".lb");
+    pillRatio = (lb.offsetHeight || 120) / 100;
+    dockAt = -1;
   }
 
   var lastRest = -1;
   function setRest(t) {
-    var r = Math.round(sat((t - 4.72) / 0.26) * 100) / 100;
+    var r = Math.round(sat((t - 5.72) / 0.26) * 100) / 100;
     if (r !== lastRest) {
       lastRest = r;
       root.style.setProperty("--rest", r);
@@ -69,18 +173,16 @@
   }
 
   var WINDOWS = {
-    home: [[-1, 1.1]],
-    shop: [[0.62, 2.74]],
+    shop: [[1.02, 2.74]],
     cafe: [[TL.route[0] + 0.06, 2.9]],
     work: [[2.8, 4.0]],
-    paris: [[3.88, 4.3]],
-    tokyo: [[4.12, 4.4]],
+    paris: [[3.88, 4.3], [4.94, 5.86]],
+    tokyo: [[4.12, 4.4], [4.94, 5.86]],
     haneda: [[4.42, 4.6]],
     hotel: [[TL.train[1] - 0.02, 4.8]],
     clock: [[TL.dwell[0] + 0.005, TL.dwell[1] + 0.06]]
   };
   var tagState = {};
-  var tagW = {};
   function place(name, on, p, mode) {
     var el = tagEls[name];
     if (on !== tagState[name]) {
@@ -90,9 +192,9 @@
     if (!on || !p) return;
     var tw = tagW[name] || (tagW[name] = el.offsetWidth), vw = window.innerWidth;
     var x = Math.round(p.x * 2) / 2, y = Math.round(p.y * 2) / 2;
-    if (mode === "above") {
+    if (mode === "below") {
       x = Math.min(Math.max(x, 8 + tw / 2), vw - 8 - tw / 2);
-      el.style.transform = "translate3d(" + x + "px," + (y - 22) + "px,0) translate(-50%,-100%)";
+      el.style.transform = "translate3d(" + x + "px," + (y + 20) + "px,0) translate(-50%,0)";
     } else if (x + 14 + tw > vw - 8 && x - 14 - tw > 8) {
       el.style.transform = "translate3d(" + (x - 14) + "px," + y + "px,0) translate(-100%,-50%)";
     } else {
@@ -100,7 +202,6 @@
     }
   }
 
-  var note = { until: 0, at: null };
   function setTags(info) {
     var t = info.t;
     for (var name in WINDOWS) {
@@ -109,19 +210,65 @@
         var w = WINDOWS[name][k];
         if (t >= w[0] && t < w[1]) on = true;
       }
-      if (name === "home" && t < 0.05 && performance.now() - started < 1400 && !reduced) on = false;
       var p = name === "clock" ? info.at.you : info.at[name];
       if (name === "clock" && on) clockNum.textContent = String(Math.max(1, Math.round(10 * span(t, TL.dwell))));
-      place(name, on, p, name === "clock" ? "above" : "side");
+      place(name, on, p, name === "clock" ? "below" : "side");
     }
-    var noteOn = note.at && performance.now() < note.until && t < 0.9;
-    place("note", !!noteOn, noteOn ? api.project(note.at) : null, "above");
+    place("you", info.found > 0.6 && t < 0.64, info.at.you, "side");
+  }
+
+  function speak() {
+    if (!pill || reduced) return;
+    pill.classList.remove("speak");
+    void pill.offsetWidth;
+    pill.classList.add("speak");
+  }
+
+  function setBubbles(info) {
+    if (!geo) return;
+    var t = info.t, you = info.at.you, vw = window.innerWidth, vh = window.innerHeight;
+    var dotOn = null;
+    bubbles.forEach(function (b) {
+      var on = t >= b.from && t < b.to;
+      if (b === heroBubble) on = on && info.found >= 0.99 && docked >= 0.98 && (window.scrollY || 0) > geo.heroEnd;
+      if (on !== b.on) {
+        b.on = on;
+        b.el.classList.toggle("on", on);
+        if (on && b.kind === "dot") speak();
+      }
+      if (on && b.kind === "dot") dotOn = b.rect;
+    });
+    bubbles.forEach(function (b) {
+      if (b.kind !== "you" || t < b.from - 0.2 || t > b.to + 0.2) return;
+      var M = 12;
+      var minX = geo.tall ? M : Math.max(M, geo.col - 40);
+      var left = Math.min(Math.max(you.x - b.w / 2, minX), vw - M - b.w);
+      var top = you.y - 20 - b.h, mode = "up";
+      var limit = (geo.dock.bottom || 60) + 10;
+      var clash = dotOn && left < dotOn.x + dotOn.w + 8 && left + b.w > dotOn.x - 8 && top < dotOn.y + dotOn.h + 8 && top + b.h > dotOn.y - 8;
+      if (top < limit || clash) {
+        mode = "down";
+        top = you.y + 20;
+      }
+      top = Math.min(Math.max(top, limit), vh - b.h - M);
+      var tx = Math.round(Math.min(Math.max(you.x - left, 18), b.w - 18));
+      if (mode !== b.mode) {
+        b.mode = mode;
+        b.el.classList.toggle("up", mode === "up");
+        b.el.classList.toggle("down", mode === "down");
+      }
+      if (tx !== b.tx) {
+        b.tx = tx;
+        b.inner.style.setProperty("--tx", tx + "px");
+        b.inner.style.transformOrigin = tx + "px " + (mode === "up" ? "calc(100% + 10px)" : "-10px");
+      }
+      b.el.style.transform = "translate3d(" + Math.round(left) + "px," + Math.round(top) + "px,0)";
+    });
   }
 
   function stillIndex(t) {
     if (t < 0.75) return 0;
-    if (t >= 4.75) return 5;
-    return Math.floor(t + 0.25);
+    return Math.min(5, Math.floor(t + 0.25));
   }
   var stillOn = -1;
   function setStill(t) {
@@ -138,7 +285,7 @@
     });
   }
 
-  var api = null, started = performance.now(), fallbackRaf = 0;
+  var api = null, fallbackRaf = 0;
 
   function fallbackFrame() {
     fallbackRaf = 0;
@@ -156,30 +303,24 @@
       api.stop();
       api = null;
     }
-    root.classList.remove("live");
+    root.classList.remove("live", "docking");
     root.classList.add("nogl");
     Object.keys(tagEls).forEach(function (k) { tagEls[k].classList.remove("on"); });
+    bubbles.forEach(function (b) { b.on = false; b.el.classList.remove("on"); });
     loadStills();
     stillOn = -1;
     scheduleFallback();
   }
 
-  var hold = { timer: 0, x: 0, y: 0, active: false, at: null, noted: false };
-
   function onFrame(info) {
     setSaid(info.t);
     setRest(info.t);
     setTags(info);
-    if (hold.active) {
-      if (info.t > 0.62) endHold();
-      else if (!hold.noted && api.holdTick() >= 1) {
-        hold.noted = true;
-        note.at = hold.at;
-        note.until = performance.now() + 2600;
-      }
-    }
+    dock();
+    setBubbles(info);
   }
 
+  measurePill();
   measure();
   try {
     api = Ink.create(document.getElementById("ink"), { reduced: reduced, onFrame: onFrame, onLost: toFallback });
@@ -189,15 +330,25 @@
 
   if (api) {
     root.classList.add("live");
+    measure();
     api.setTarget(storyT(), true);
     api.start();
   } else {
     toFallback();
   }
 
+  setTimeout(function () {
+    heroReady = true;
+    measure();
+  }, reduced ? 0 : 1250);
+
   function onScroll() {
-    if (api) api.setTarget(storyT());
-    else scheduleFallback();
+    if (api) {
+      api.setTarget(storyT());
+      dock();
+    } else {
+      scheduleFallback();
+    }
   }
   window.addEventListener("scroll", onScroll, { passive: true });
 
@@ -207,6 +358,7 @@
     resizeRaf = requestAnimationFrame(function () {
       resizeRaf = 0;
       var w = window.innerWidth, h = window.innerHeight;
+      measurePill();
       measure();
       if (api) {
         if (w !== lastW || Math.abs(h - lastH) > 140) api.resize();
@@ -226,6 +378,8 @@
   function onMotion() {
     reduced = motion.matches;
     if (api) api.setReduced(reduced);
+    dockAt = -1;
+    dock();
   }
   if (motion.addEventListener) motion.addEventListener("change", onMotion);
   else if (motion.addListener) motion.addListener(onMotion);
@@ -234,65 +388,6 @@
     if (!api) return;
     if (document.hidden) api.stop();
     else api.start();
-  });
-
-  var BLOCK = "a, button, input, summary, details, h1, h2, h3, p, li, .mark, .hint, .gh, .say";
-  function holdable(e) {
-    if (!api) return false;
-    if (api.info().t > 0.5) return false;
-    var el = e.target;
-    if (el && el.closest && el.closest(BLOCK)) return false;
-    return true;
-  }
-  function startHold() {
-    hold.timer = 0;
-    if (!api || hold.active) return;
-    hold.at = api.holdStart(hold.x, hold.y);
-    hold.active = true;
-    hold.noted = false;
-  }
-  function endHold() {
-    if (hold.timer) {
-      clearTimeout(hold.timer);
-      hold.timer = 0;
-    }
-    if (!hold.active) return;
-    hold.active = false;
-    if (api) api.holdEnd();
-  }
-
-  document.addEventListener("pointermove", function (e) {
-    if (e.pointerType === "mouse") {
-      if (hold.active && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < 6) return;
-      endHold();
-      hold.x = e.clientX;
-      hold.y = e.clientY;
-      if (holdable(e)) hold.timer = setTimeout(startHold, 650);
-    } else if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) {
-      endHold();
-    }
-  }, { passive: true });
-
-  document.addEventListener("pointerdown", function (e) {
-    if (e.pointerType === "mouse") {
-      endHold();
-      return;
-    }
-    endHold();
-    hold.x = e.clientX;
-    hold.y = e.clientY;
-    if (holdable(e)) hold.timer = setTimeout(startHold, 320);
-  }, { passive: true });
-
-  ["pointerup", "pointercancel"].forEach(function (type) {
-    document.addEventListener(type, function (e) {
-      if (e.pointerType !== "mouse") endHold();
-    }, { passive: true });
-  });
-  document.addEventListener("mouseleave", endHold);
-  window.addEventListener("blur", endHold);
-  document.addEventListener("contextmenu", function (e) {
-    if (hold.active) e.preventDefault();
   });
 
   var more = document.querySelector(".more");
@@ -308,7 +403,7 @@
     });
   }
 
-  Array.prototype.forEach.call(document.querySelectorAll(".faq details"), function (d) {
+  all(".faq details").forEach(function (d) {
     d.addEventListener("toggle", function () { setTimeout(measure, 50); });
   });
 })();
