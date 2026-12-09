@@ -12,10 +12,10 @@
   function ease(v) { return v < 0.5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2; }
 
   var PLAY = {
-    1: { dur: 9.8, pts: [[0, 1.0], [1.6, 1.13], [1.9, 1.17], [3.6, 1.27], [5.8, 1.44], [6.6, 1.54], [9.8, 1.66]] },
-    2: { dur: 6.8, pts: [[0, 1.97], [1.3, 2.02], [2.1, 2.16], [3.0, 2.28], [5.2, 2.6], [6.8, 2.66]] },
-    3: { dur: 7.2, pts: [[0, 3.0], [1.8, 3.2], [3.8, 3.44], [4.3, 3.52], [7.2, 3.66]] },
-    4: { dur: 8.2, pts: [[0, 4.0], [2.4, 4.3], [3.5, 4.41], [4.5, 4.45], [6.2, 4.62], [8.2, 4.68]] }
+    1: { dur: 14.7, pts: [[0, 1.0], [2.4, 1.13], [2.85, 1.17], [5.4, 1.27], [8.7, 1.44], [9.9, 1.54], [14.7, 1.66]] },
+    2: { dur: 10.2, pts: [[0, 1.97], [1.95, 2.02], [3.15, 2.16], [4.5, 2.28], [7.8, 2.6], [10.2, 2.66]] },
+    3: { dur: 10.8, pts: [[0, 3.0], [2.7, 3.2], [5.7, 3.44], [6.45, 3.52], [10.8, 3.66]] },
+    4: { dur: 12.3, pts: [[0, 4.0], [3.6, 4.3], [5.25, 4.41], [6.75, 4.45], [9.3, 4.62], [12.3, 4.68]] }
   };
 
   function evalPlay(ch, s) {
@@ -144,9 +144,8 @@
   function detectZone() {
     if (!geo) return 0;
     var y = window.scrollY || window.pageYOffset || 0;
-    var mid = y + geo.vh * 0.45;
-    if (mid < geo.stageTop) return 0;
-    if (mid >= geo.rest) return 2;
+    if (y < geo.stageTop - geo.vh * 0.22) return 0;
+    if (y + geo.vh * 0.45 >= geo.rest) return 2;
     return 1;
   }
 
@@ -583,6 +582,10 @@
   }
 
   function onScroll() {
+    if (!heroReady && (window.scrollY || window.pageYOffset || 0) > 1) {
+      heroReady = true;
+      measure();
+    }
     if (cue) {
       showCue(false);
       armCue(reduced ? 200 : 400);

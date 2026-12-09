@@ -552,8 +552,9 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   .pick.swap .ai, .pick.swap .pick-name { opacity: 1; animation: none !important; }
 }
 
-html { scroll-snap-type: y proximity; }
+html.snap-lock { scroll-snap-type: y mandatory; }
 .hero, .prime, .ch { scroll-snap-align: start; scroll-snap-stop: always; }
+.rest { scroll-snap-align: start; }
 .prime { position: relative; min-height: 100vh; min-height: 100svh; height: auto; display: flex; align-items: center; padding: 80px var(--m); }
 .ch, .ch.parcel, .ch.work, .ch.long { position: relative; min-height: 100vh; min-height: 100svh; height: auto; display: flex; align-items: center; padding: 80px var(--m); }
 .pin { position: static; height: auto; padding: 0; display: block; }
@@ -894,6 +895,6 @@ html { scroll-snap-type: y proximity; }
 <script src="../../assets/agent.js?v=5" defer></script>
 <script src="../assets/ink-data.js?v=6" defer></script>
 <script src="../assets/ink.js?v=6" defer></script>
-<script src="site.js?v=1" defer></script>
+<script src="site.js?v=2" defer></script>
 </body>
 </html>

@@ -607,7 +607,62 @@
     });
   }
 
+  var wheelLock = 0, jumping = 0;
+  function allStops() {
+    if (!geo) return [0];
+    var list = [0, geo.primeTop];
+    geo.ch.forEach(function (c) { list.push(c.top); });
+    list.push(geo.rest);
+    return list;
+  }
+  function stepBy(dir) {
+    var stops = allStops(), y = window.scrollY || window.pageYOffset || 0;
+    var best = 0, dist = Infinity;
+    for (var i = 0; i < stops.length; i++) {
+      var d = Math.abs(stops[i] - y);
+      if (d < dist) { dist = d; best = i; }
+    }
+    var next = Math.max(0, Math.min(stops.length - 1, best + dir));
+    if (next === best && dir > 0 && best === stops.length - 1) return false;
+    if (next === best && dir < 0 && best === 0) return false;
+    if (!heroReady && next > 0) { heroReady = true; measure(); }
+    wheelLock = performance.now() + 720;
+    showCue(false);
+    window.scrollTo({ top: Math.round(stops[next]), behavior: reduced ? "auto" : "smooth" });
+    return true;
+  }
+  window.addEventListener("wheel", function (e) {
+    if (!geo || e.ctrlKey) return;
+    var now = performance.now();
+    if (now < jumping) return;
+    var y = window.scrollY || window.pageYOffset || 0;
+    var dir = e.deltaY > 0 ? 1 : e.deltaY < 0 ? -1 : 0;
+    if (!dir) return;
+    var inStory = y < geo.rest - 16 || (dir < 0 && y <= geo.rest + 32);
+    if (!inStory) return;
+    e.preventDefault();
+    if (Math.abs(e.deltaY) < 4 || now < wheelLock) return;
+    stepBy(dir);
+  }, { passive: false });
+  all('a[href^="#"]').forEach(function (a) {
+    a.addEventListener("click", function () {
+      jumping = performance.now() + 900;
+      root.classList.remove("snap-lock");
+    });
+  });
+
+  function updateSnapLock() {
+    if (!geo) return;
+    var y = window.scrollY || window.pageYOffset || 0;
+    root.classList.toggle("snap-lock", performance.now() >= jumping && y < geo.rest - 40);
+  }
+
   function onScroll() {
+    if (!heroReady && (window.scrollY || window.pageYOffset || 0) > 1) {
+      heroReady = true;
+      measure();
+    }
+    updateSnapLock();
     if (cue) {
       showCue(false);
       armCue(reduced ? 200 : 450);
@@ -620,6 +675,7 @@
       scheduleFallback();
     }
   }
+  updateSnapLock();
   window.addEventListener("scroll", onScroll, { passive: true });
 
   var resizeRaf = 0, lastW = window.innerWidth, lastH = window.innerHeight;
