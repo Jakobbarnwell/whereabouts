@@ -646,8 +646,8 @@ export function renderSetupPage(opts: {
       <div class="card ${initialStep === 2 ? "" : "hidden"}" id="step-2">
         <h2>Connect to ChatGPT Dot</h2>
         <ol>
-          <li>Open <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer"><strong>chatgpt.com/plugins</strong></a> &rarr; <strong>+</strong> &rarr; <strong>Add custom MCP server</strong>.</li>
-          <li>Paste the OAuth URL below, choose <strong>OAuth</strong>, approve with your passphrase, and enable it for your Dot.</li>
+          <li>In a web browser (not the mobile app), open <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer"><strong>chatgpt.com/plugins</strong></a> &rarr; <strong>+</strong> &rarr; <strong>Add custom MCP server</strong>.</li>
+          <li>Paste the OAuth URL below, choose <strong>OAuth</strong>, approve with your passphrase, create the plugin, and install it.</li>
         </ol>
         <label>OAuth MCP URL</label>
         <div class="copy-box">

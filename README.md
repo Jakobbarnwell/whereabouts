@@ -20,8 +20,8 @@ Self-hosted live location MCP server for ChatGPT Dot on Cloudflare Workers Free 
    - **Traccar Client (Android & iOS, recommended):** Install Traccar Client, tap the QR icon, scan the code on `/setup`, and enable tracking.
    - **Also supported:** OwnTracks (QR / `.otrc`), Overland, iOS Shortcuts, and Tasker / MacroDroid.
 4. Connect to ChatGPT Dot:
-   - Open [chatgpt.com/plugins](https://chatgpt.com/plugins) -> **+** -> **Add custom MCP server**.
-   - Paste `https://<your-worker>.workers.dev/mcp`, pick **OAuth**, approve with your passphrase, and enable it for your Dot (or use the `/mcp/<token>` URL with **No authentication**).
+   - In a web browser (not the mobile app), open [chatgpt.com/plugins](https://chatgpt.com/plugins) -> **+** -> **Add custom MCP server**.
+   - Paste `https://<your-worker>.workers.dev/mcp`, pick **OAuth**, approve with your passphrase, create the plugin, and install it (or use the `/mcp/<token>` URL with **No authentication**). Your Dot shares installed plugins automatically.
 
 ## Privacy and security
 

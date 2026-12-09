@@ -2,44 +2,48 @@
   "use strict";
 
   var KEY = "whereabouts-agent";
-  var EVENTS_NOTE = "Asking where you are works in every MCP agent. Speaking up on its own, like at the parcel shop, works if {name} supports MCP Events, as ChatGPT Dot does.";
 
   var AGENTS = [
     {
       key: "dot", icon: "openai", menu: "Dot", by: "ChatGPT", events: true,
       name: "your Dot", Name: "Your Dot", my: "my Dot", label: "Your Dot", app: "ChatGPT", need: "ChatGPT",
-      step: "In ChatGPT, open plugins, tap <strong>+</strong> and choose <strong>Add custom MCP server</strong>. Paste your page's address with <code>/mcp</code> on the end, pick <strong>OAuth</strong>, approve with your passphrase, and turn it on for your Dot.",
+      step: "In a web browser (not the mobile app), open <strong>chatgpt.com/plugins</strong>, click <strong>+</strong> and choose <strong>Add custom MCP server</strong>. Paste your page's address with <code>/mcp</code> on the end, pick <strong>OAuth</strong>, approve with your passphrase, create the plugin and install it — your Dot shares it automatically.",
+      note: "",
       link: ["https://chatgpt.com/plugins", "Open ChatGPT plugins"],
-      secret: "Paste it into ChatGPT and pick <strong>No authentication</strong>."
+      secret: "Paste it into ChatGPT on the web and pick <strong>No authentication</strong>."
     },
     {
       key: "grok", icon: "grok", menu: "Grok Bot", by: "Grok",
       name: "Grok Bot", Name: "Grok Bot", my: "Grok Bot", label: "Grok Bot", app: "Grok Bot", need: "Grok Bot",
-      step: "In Grok Bot, open <strong>Settings → Plugins</strong> and add a custom MCP server, or ask Grok Bot in chat to connect it. Use your page's address with <code>/mcp</code> on the end, then approve with OAuth and your passphrase.",
+      step: "Ask Grok Bot in a private chat to add your page's address with <code>/mcp</code> on the end as a custom connector — or add it under <strong>Connect apps → Add a custom connector</strong> (Remote HTTPS) in the desktop app or at <strong>grok.com/connectors</strong>, then sign in with your passphrase.",
+      note: "Asking where you are works today. Speaking up on its own (like at the parcel shop) needs MCP Events, which Grok Bot doesn't support yet — currently only ChatGPT Dot does.",
+      link: ["https://grok.com/connectors", "Open Grok connectors"],
       secret: "Add it in Grok Bot with no sign-in."
     },
     {
       key: "duet", icon: "claude", menu: "Duet", by: "Claude",
       name: "Duet", Name: "Duet", my: "Duet", label: "Duet", app: "Claude", need: "Claude",
-      step: "In Claude, open <strong>Settings → Connectors</strong> and add a custom connector. Paste your page's address with <code>/mcp</code> on the end, approve with OAuth and your passphrase, then turn it on for Duet.",
+      step: "In a web browser on <strong>claude.ai</strong> (not the Duet mobile app), open <strong>Customize → Connectors</strong> and choose <strong>Add custom connector</strong>. Paste your page's address with <code>/mcp</code> on the end and sign in with your passphrase — Duet inherits it automatically.",
+      note: "Asking where you are works today. Speaking up on its own (like at the parcel shop) needs MCP Events, which Duet doesn't support yet — currently only ChatGPT Dot does.",
       link: ["https://claude.ai/settings/connectors", "Open Claude connectors"],
-      secret: "Add it as a custom connector in Claude with no sign-in."
+      secret: "Add it as a custom connector on claude.ai with no sign-in."
     },
     {
       key: "muse", icon: "meta", menu: "Muse", by: "Meta",
       name: "Muse", Name: "Muse", my: "Muse", label: "Muse", app: "Muse", need: "Muse",
-      step: "Ask Muse in chat to add a custom connector for your page's address with <code>/mcp</code> on the end, then approve with OAuth and your passphrase.",
+      step: "Ask Muse in chat to add your page's address with <code>/mcp</code> on the end as a custom connector, then complete the sign-in prompt with your passphrase.",
+      note: "Asking where you are works today. Speaking up on its own (like at the parcel shop) needs MCP Events, which Muse doesn't support yet — currently only ChatGPT Dot does.",
       secret: "Share it with Muse in chat instead."
     },
     {
       key: "agent", icon: "mcp", menu: "Any AI agent", by: "MCP",
       name: "your AI agent", Name: "Your AI agent", my: "my AI agent", label: "Your agent", app: "your AI agent", need: "an AI agent that supports MCP",
-      step: "Add your page's address with <code>/mcp</code> on the end as a remote MCP server (Streamable HTTP), then sign in with OAuth 2.1 and your passphrase.",
+      step: "Add your page's address with <code>/mcp</code> on the end as a remote MCP server (Streamable HTTP) in your agent's settings, then sign in with OAuth 2.1 and your passphrase.",
+      note: "Asking where you are works in every MCP agent. Speaking up on its own (like at the parcel shop) uses MCP Events, which currently works in ChatGPT Dot.",
       secret: "Use it as the server address with no sign-in."
     }
   ];
   AGENTS.forEach(function (a) {
-    a.note = a.events ? "" : EVENTS_NOTE.replace("{name}", a.name);
     a.secret = "Open <em>Alternative: Secret URL</em> on your Whereabouts page and copy that link. " + a.secret;
   });
 
