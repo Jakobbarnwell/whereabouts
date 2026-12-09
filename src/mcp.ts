@@ -13,6 +13,7 @@ import {
 } from "./db";
 import {
   EVENT_DEFINITIONS,
+  GEOFENCE_INPUT_SCHEMA,
   McpEventError,
   createBearerGeofence,
   handleEventsSubscribe,
@@ -65,30 +66,7 @@ const WEBHOOK_GEOFENCE_TOOLS = [
     name: "watch_place",
     description:
       "Create a proximity reminder around an address that pushes to the configured webhook when the user enters or leaves (~300m walking, ~1000m driving). Call unwatch_place after a one-off errand fires.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        address: {
-          type: "string",
-          description: "Street address or place to watch (e.g. '42 Rue Oberkampf, Paris').",
-        },
-        on: {
-          type: "string",
-          enum: ["enter", "leave"],
-          description: "Trigger when entering or leaving the radius.",
-        },
-        radius_m: {
-          type: "number",
-          description: "Radius in meters (default 300, minimum 150).",
-        },
-        label: {
-          type: "string",
-          description: "Optional short label shown in the webhook payload and dashboard.",
-        },
-      },
-      required: ["address", "on"],
-      additionalProperties: false,
-    },
+    inputSchema: GEOFENCE_INPUT_SCHEMA,
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -394,7 +372,7 @@ export async function handleMcpRequest(
         if (toolName === "user_location") {
           payload = await buildUserLocationPayload(env, auth.sharingMode, toolArgs);
         } else if (auth.pushWebhookEnabled && toolName === "watch_place") {
-          payload = await createBearerGeofence(env, toolArgs);
+          payload = await createBearerGeofence(env, toolArgs, auth.sharingMode);
         } else if (auth.pushWebhookEnabled && toolName === "list_watched_places") {
           const items = await listBearerGeofences(env.DB);
           payload = {
@@ -404,7 +382,9 @@ export async function handleMcpRequest(
               label: s.geofence.label,
               on: s.geofence.on,
               radius_m: s.geofence.radiusM,
-              state: s.geofence.state.status,
+              ...(auth.sharingMode === "normal"
+                ? { state: s.geofence.state.status }
+                : { active_in_current_mode: false }),
             })),
           };
         } else if (auth.pushWebhookEnabled && toolName === "unwatch_place") {

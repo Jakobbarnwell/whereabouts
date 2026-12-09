@@ -9,7 +9,7 @@ import {
 import { getConfig, getLatestPing, listActiveSubscriptions, markOnboardingCompleted } from "./db";
 import { forwardGeocode } from "./geocode";
 import { DEFAULT_DWELL_MIN, haversineMeters } from "./state-machines";
-import type { DomainEvent, Env, EventSubscription, GeofenceTarget } from "./types";
+import type { AppConfig, DomainEvent, Env, EventSubscription, GeofenceTarget, SharingMode } from "./types";
 
 const COORDINATE_ONLY_RE =
   /^\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*[,\s]\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*$/;
@@ -202,6 +202,10 @@ const EVENT_MAP = new Map<string, InternalEventDefinition>(
   INTERNAL_EVENT_DEFINITIONS.map((d) => [d.name, d]),
 );
 
+export const GEOFENCE_INPUT_SCHEMA = INTERNAL_EVENT_DEFINITIONS.find(
+  (d) => d.name === "location.geofence",
+)!.inputSchema;
+
 export const EVENT_DEFINITIONS = INTERNAL_EVENT_DEFINITIONS.map(
   ({ name, description, delivery, inputSchema, payloadSchema }) => ({
     name,
@@ -350,16 +354,43 @@ export async function sendBearerWebhookTest(
   }
 }
 
+async function resolveNewGeofence(
+  env: Env,
+  args: Record<string, unknown>,
+): Promise<GeofenceTarget> {
+  const address = String(args.address).trim();
+  const resolved = await forwardGeocode(env, address);
+  if (!resolved) {
+    throw new McpEventError(-32602, `Could not geocode address: ${address}`);
+  }
+  const radiusM =
+    typeof args.radius_m === "number" ? args.radius_m : DEFAULT_GEOFENCE_RADIUS_M;
+  const latest = await getLatestPing(env.DB);
+  const isInside =
+    latest != null && haversineMeters(latest.lat, latest.lon, resolved.lat, resolved.lon) <= radiusM;
+  return {
+    address,
+    label: typeof args.label === "string" && args.label.trim() ? args.label.trim() : null,
+    lat: resolved.lat,
+    lon: resolved.lon,
+    radiusM,
+    on: args.on as "enter" | "leave",
+    state: isInside ? { status: "inside" } : { status: "outside" },
+  };
+}
+
 export async function createBearerGeofence(
   env: Env,
   rawArgs: unknown,
+  sharingMode: SharingMode,
 ): Promise<{
   id: string;
   address: string;
   label: string | null;
   on: "enter" | "leave";
   radius_m: number;
-  state: "inside" | "outside";
+  state?: "inside" | "outside";
+  active_in_current_mode?: boolean;
 }> {
   const config = await getConfig(env.DB);
   if (!config?.pushWebhookUrl || !config.pushWebhookKey) {
@@ -371,9 +402,20 @@ export async function createBearerGeofence(
   const def = EVENT_MAP.get("location.geofence")!;
   const args = parseEventArguments(def, rawArgs);
   const allowTestHttp = env.ALLOW_TEST_WEBHOOK_HTTP === "1";
-  const callbackUrl = validateCallbackUrl(config.pushWebhookUrl, allowTestHttp).toString();
+  validateCallbackUrl(config.pushWebhookUrl, allowTestHttp);
   const hash = await sha256Hex(canonicalJson(["push:webhook", "location.geofence", args]));
   const id = `push_geo_${hash.slice(0, 20)}`;
+
+  const formatResult = (gf: GeofenceTarget) => ({
+    id,
+    address: gf.address,
+    label: gf.label,
+    on: gf.on,
+    radius_m: gf.radiusM,
+    ...(sharingMode === "normal"
+      ? { state: gf.state.status }
+      : { active_in_current_mode: false }),
+  });
 
   const existing = await env.DB.prepare(
     `SELECT geofence_json FROM event_subscriptions WHERE id = ? AND delivery_mode = 'bearer_webhook'`,
@@ -381,59 +423,39 @@ export async function createBearerGeofence(
     .bind(id)
     .first<{ geofence_json: string | null }>();
   if (existing?.geofence_json) {
-    const gf = JSON.parse(existing.geofence_json) as GeofenceTarget;
-    return {
-      id,
-      address: gf.address,
-      label: gf.label,
-      on: gf.on,
-      radius_m: gf.radiusM,
-      state: gf.state.status,
-    };
+    return formatResult(JSON.parse(existing.geofence_json) as GeofenceTarget);
   }
 
-  const address = String(args.address).trim();
-  const resolved = await forwardGeocode(env, address);
-  if (!resolved) {
-    throw new McpEventError(-32602, `Could not geocode address: ${address}`);
-  }
-  const radiusM =
-    typeof args.radius_m === "number" ? args.radius_m : DEFAULT_GEOFENCE_RADIUS_M;
-  const latest = await getLatestPing(env.DB);
-  const isInside =
-    latest != null && haversineMeters(latest.lat, latest.lon, resolved.lat, resolved.lon) <= radiusM;
-  const geofence: GeofenceTarget = {
-    address,
-    label: typeof args.label === "string" && args.label.trim() ? args.label.trim() : null,
-    lat: resolved.lat,
-    lon: resolved.lon,
-    radiusM,
-    on: args.on as "enter" | "leave",
-    state: isInside ? { status: "inside" } : { status: "outside" },
-  };
+  const geofence = await resolveNewGeofence(env, args);
   const nowIso = new Date().toISOString();
 
-  await env.DB.prepare(
-    `INSERT INTO event_subscriptions
+  const insertRes = await env.DB.prepare(
+    `INSERT OR IGNORE INTO event_subscriptions
        (id, principal, delivery_mode, event_name, arguments_json, callback_url, secret, prev_secret, prev_secret_until, refresh_before, geofence_json, state_version, created_at, updated_at)
-     VALUES (?, 'push:webhook', 'bearer_webhook', 'location.geofence', ?, ?, ?, NULL, NULL, NULL, ?, 0, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET
-       callback_url = excluded.callback_url,
-       secret = excluded.secret,
-       updated_at = excluded.updated_at`,
+     SELECT ?, 'push:webhook', 'bearer_webhook', 'location.geofence', ?, '', '', NULL, NULL, NULL, ?, 0, ?, ?
+     FROM app_config
+     WHERE id = 1 AND push_webhook_url IS NOT NULL AND push_webhook_key IS NOT NULL`,
   )
-    .bind(id, canonicalJson(args), callbackUrl, config.pushWebhookKey, JSON.stringify(geofence), nowIso, nowIso)
+    .bind(id, canonicalJson(args), JSON.stringify(geofence), nowIso, nowIso)
     .run();
 
+  if ((insertRes.meta.changes ?? 0) === 0) {
+    const raced = await env.DB.prepare(
+      `SELECT geofence_json FROM event_subscriptions WHERE id = ? AND delivery_mode = 'bearer_webhook'`,
+    )
+      .bind(id)
+      .first<{ geofence_json: string | null }>();
+    if (raced?.geofence_json) {
+      return formatResult(JSON.parse(raced.geofence_json) as GeofenceTarget);
+    }
+    throw new McpEventError(
+      -32602,
+      "Push webhook was removed before the place reminder could be saved.",
+    );
+  }
+
   await markOnboardingCompleted(env.DB);
-  return {
-    id,
-    address: geofence.address,
-    label: geofence.label,
-    on: geofence.on,
-    radius_m: geofence.radiusM,
-    state: geofence.state.status,
-  };
+  return formatResult(geofence);
 }
 
 async function postSignedWebhook(opts: {
@@ -575,25 +597,7 @@ export async function handleEventsSubscribe(
 
   let newGeofence: GeofenceTarget | null = null;
   if (def.name === "location.geofence" && !existing?.geofence_json) {
-    const address = String(args.address).trim();
-    const resolved = await forwardGeocode(env, address);
-    if (!resolved) {
-      throw new McpEventError(-32602, `Could not geocode address: ${address}`);
-    }
-    const radiusM =
-      typeof args.radius_m === "number" ? args.radius_m : DEFAULT_GEOFENCE_RADIUS_M;
-    const latest = await getLatestPing(env.DB);
-    const isInside =
-      latest != null && haversineMeters(latest.lat, latest.lon, resolved.lat, resolved.lon) <= radiusM;
-    newGeofence = {
-      address,
-      label: typeof args.label === "string" && args.label.trim() ? args.label.trim() : null,
-      lat: resolved.lat,
-      lon: resolved.lon,
-      radiusM,
-      on: args.on as "enter" | "leave",
-      state: isInside ? { status: "inside" } : { status: "outside" },
-    };
+    newGeofence = await resolveNewGeofence(env, args);
   }
 
   await verifyCallbackEndpoint(env, principal, id, callbackUrl, delivery.secret);
@@ -719,9 +723,16 @@ async function deliverSingleEvent(
   env: Env,
   sub: EventSubscription,
   event: DomainEvent,
+  config: AppConfig,
 ): Promise<boolean> {
   const allowTestHttp = env.ALLOW_TEST_WEBHOOK_HTTP === "1";
-  validateCallbackUrl(sub.callbackUrl, allowTestHttp);
+  const targetUrl =
+    sub.deliveryMode === "bearer_webhook" ? config.pushWebhookUrl : sub.callbackUrl;
+  const bearerKey = sub.deliveryMode === "bearer_webhook" ? config.pushWebhookKey : null;
+  if (!targetUrl || (sub.deliveryMode === "bearer_webhook" && !bearerKey)) {
+    return false;
+  }
+  validateCallbackUrl(targetUrl, allowTestHttp);
 
   const body =
     sub.deliveryMode === "bearer_webhook"
@@ -753,13 +764,13 @@ async function deliverSingleEvent(
       const res =
         sub.deliveryMode === "bearer_webhook"
           ? await postBearerWebhook({
-              url: sub.callbackUrl,
-              key: sub.secret,
+              url: targetUrl,
+              key: bearerKey!,
               body,
               timeoutMs: 10_000,
             })
           : await postSignedWebhook({
-              url: sub.callbackUrl,
+              url: targetUrl,
               subscriptionId: sub.id,
               secrets,
               webhookId: event.eventId,
@@ -804,7 +815,7 @@ export async function dispatchEvents(env: Env, events: DomainEvent[]): Promise<n
 
     for (const sub of subs) {
       if (subscriptionMatchesEvent(sub, cleanEvent)) {
-        tasks.push(deliverSingleEvent(env, sub, cleanEvent));
+        tasks.push(deliverSingleEvent(env, sub, cleanEvent, config));
       }
     }
   }

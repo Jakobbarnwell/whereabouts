@@ -1,6 +1,7 @@
 import { fromBase64, signSessionToken, timingSafeEqualStr, verifySessionToken } from "./crypto";
 import {
   AlreadyClaimedError,
+  PUSH_VISIT_SUBSCRIPTION_ID,
   claimInstance,
   clearPushWebhook,
   deleteSubscriptionById,
@@ -33,9 +34,29 @@ import {
   renderLoginPage,
   renderSetupPage,
 } from "./ui";
-import type { AppConfig, Env, SharingMode } from "./types";
+import type { AppConfig, Env, EventSubscription, SharingMode } from "./types";
 
 const SESSION_COOKIE = "whereabouts_session";
+
+function buildPushWebhookSummary(
+  config: AppConfig,
+  subscriptions: EventSubscription[],
+): { configured: boolean; host: string | null; watchVisits: boolean } {
+  const configured = Boolean(config.pushWebhookUrl && config.pushWebhookKey);
+  let host: string | null = null;
+  if (configured && config.pushWebhookUrl) {
+    try {
+      host = new URL(config.pushWebhookUrl).host;
+    } catch {
+      host = null;
+    }
+  }
+  return {
+    configured,
+    host,
+    watchVisits: subscriptions.some((s) => s.id === PUSH_VISIT_SUBSCRIPTION_ID),
+  };
+}
 
 function html(body: string, status = 200, extraHeaders?: Record<string, string>): Response {
   return new Response(body, {
@@ -318,11 +339,7 @@ export default {
         listActiveSubscriptions(env.DB),
         buildUserLocationPayload(env, config.sharingMode),
       ]);
-      const pushWebhook = {
-        configured: Boolean(config.pushWebhookUrl && config.pushWebhookKey),
-        url: config.pushWebhookUrl,
-        watchVisits: subscriptions.some((s) => s.id === "push_visit"),
-      };
+      const pushWebhook = buildPushWebhookSummary(config, subscriptions);
       return html(
         renderSetupPage({
           origin: url.origin,
@@ -367,11 +384,7 @@ export default {
         subscriptionCount: subscriptions.length,
         subscriptions: subscriptions.map((s) => ({ id: s.id, ...describeSubscription(s) })),
         dotPreview,
-        pushWebhook: {
-          configured: Boolean(config.pushWebhookUrl && config.pushWebhookKey),
-          url: config.pushWebhookUrl,
-          watchVisits: subscriptions.some((s) => s.id === "push_visit"),
-        },
+        pushWebhook: buildPushWebhookSummary(config, subscriptions),
       });
     }
 
@@ -404,30 +417,49 @@ export default {
     }
 
     if (path === "/api/push-webhook" && request.method === "POST") {
-      const body = (await request.json().catch(() => ({}))) as {
-        url?: unknown;
-        key?: unknown;
-        watchVisits?: unknown;
-      };
-      const rawUrl = typeof body.url === "string" ? body.url.trim() : "";
-      if (!rawUrl) return noStoreJson({ error: "Webhook URL is required" }, 400);
-      const allowTestHttp = env.ALLOW_TEST_WEBHOOK_HTTP === "1";
-      let normalizedUrl: string;
-      try {
-        normalizedUrl = validateCallbackUrl(rawUrl, allowTestHttp).toString();
-      } catch (err) {
-        const msg = err instanceof McpEventError ? err.message : "Invalid webhook URL";
-        return noStoreJson({ error: msg }, 400);
+      const raw = await request.json().catch(() => null);
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return noStoreJson({ error: "Invalid JSON body" }, 400);
       }
+      const body = raw as { url?: unknown; key?: unknown; watchVisits?: unknown };
+      const rawUrl = typeof body.url === "string" ? body.url.trim() : "";
       const suppliedKey = typeof body.key === "string" ? body.key.trim() : "";
-      const effectiveKey =
-        suppliedKey || (config.pushWebhookUrl === normalizedUrl && config.pushWebhookKey ? config.pushWebhookKey : "");
+      const watchVisits = body.watchVisits !== false;
+
+      let effectiveUrl: string;
+      let effectiveKey: string;
+      let host: string;
+      if (rawUrl) {
+        const allowTestHttp = env.ALLOW_TEST_WEBHOOK_HTTP === "1";
+        let parsed: URL;
+        try {
+          parsed = validateCallbackUrl(rawUrl, allowTestHttp);
+        } catch (err) {
+          const msg = err instanceof McpEventError ? err.message : "Invalid webhook URL";
+          return noStoreJson({ error: msg }, 400);
+        }
+        effectiveUrl = parsed.toString();
+        host = parsed.host;
+        effectiveKey =
+          suppliedKey ||
+          (config.pushWebhookUrl === effectiveUrl && config.pushWebhookKey ? config.pushWebhookKey : "");
+      } else if (config.pushWebhookUrl && config.pushWebhookKey) {
+        effectiveUrl = config.pushWebhookUrl;
+        host = new URL(effectiveUrl).host;
+        effectiveKey = suppliedKey || config.pushWebhookKey;
+      } else {
+        return noStoreJson({ error: "Webhook URL is required" }, 400);
+      }
+
       if (!effectiveKey) {
         return noStoreJson({ error: "Bearer key is required" }, 400);
       }
-      const watchVisits = body.watchVisits !== false;
-      await savePushWebhook(env.DB, { url: normalizedUrl, key: effectiveKey, watchVisits });
-      return noStoreJson({ ok: true, configured: true, url: normalizedUrl, watchVisits });
+      await savePushWebhook(env.DB, config.sessionSecret, {
+        url: effectiveUrl,
+        key: effectiveKey,
+        watchVisits,
+      });
+      return noStoreJson({ ok: true, configured: true, host, watchVisits });
     }
 
     if (path === "/api/push-webhook/test" && request.method === "POST") {

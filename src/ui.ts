@@ -365,7 +365,7 @@ export function renderOAuthConsentPage(opts: {
     <div class="brand">${PIN_MARK}<h1>Whereabouts</h1></div>
     <div class="card">
       <h2>Connect ${esc(opts.clientName)}</h2>
-      <p>Allow read-only access to your semantic whereabouts and subscriptions to visit and geofence events.</p>
+      <p>Allow access to your semantic whereabouts, visit and geofence event subscriptions, and (when a push webhook is enabled) place reminder tools.</p>
       ${opts.error ? `<div class="error">${esc(opts.error)}</div>` : ""}
       <form method="POST" action="/oauth/authorize">
         <input type="hidden" name="client_id" value="${esc(opts.clientId)}">
@@ -470,7 +470,7 @@ export function renderSetupPage(opts: {
   onboardingCompleted: boolean;
   subscriptions: EventSubscription[];
   dotPreview: Record<string, unknown>;
-  pushWebhook: { configured: boolean; url: string | null; watchVisits: boolean };
+  pushWebhook: { configured: boolean; host: string | null; watchVisits: boolean };
   forceGuide?: boolean;
 }): string {
   const traccarQr = renderSVG(buildTraccarQrPayload(opts.origin, opts.pingToken), {
@@ -684,11 +684,11 @@ export function renderSetupPage(opts: {
 
     <div class="card">
       <details id="push-webhook-box" ${opts.pushWebhook.configured ? "open" : ""}>
-        <summary style="margin-top:0">Push webhook (Grok Bot)${opts.pushWebhook.configured ? " · Active" : ""}</summary>
+        <summary id="push-summary" style="margin-top:0">Push webhook (Grok Bot)${opts.pushWebhook.configured ? " · Active" : ""}</summary>
         <p style="margin-top:10px">Create a routine in <strong>Grok Bot</strong> with a <strong>Webhook trigger</strong>, save it as Active, and paste its URL and Bearer key (shown in the Grok Bot desktop app). Once saved, Whereabouts pushes visit events and enables <code>watch_place</code> reminders for Grok Bot.</p>
-        <label for="push-url">Webhook URL</label>
-        <input id="push-url" type="url" placeholder="https://..." value="${esc(opts.pushWebhook.url ?? "")}" autocomplete="off">
-        <label for="push-key" style="margin-top:10px">Bearer key${opts.pushWebhook.configured ? " (saved — leave blank to keep)" : ""}</label>
+        <label id="push-url-label" for="push-url">Webhook URL${opts.pushWebhook.configured && opts.pushWebhook.host ? ` (saved for ${esc(opts.pushWebhook.host)} — leave blank to keep)` : ""}</label>
+        <input id="push-url" type="url" placeholder="${opts.pushWebhook.configured && opts.pushWebhook.host ? `Saved (${esc(opts.pushWebhook.host)})` : "https://..."}" autocomplete="off">
+        <label id="push-key-label" for="push-key" style="margin-top:10px">Bearer key${opts.pushWebhook.configured ? " (saved — leave blank to keep)" : ""}</label>
         <input id="push-key" type="password" placeholder="${opts.pushWebhook.configured ? "Saved" : "Paste Bearer key"}" autocomplete="new-password">
         <label style="display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--fg);cursor:pointer">
           <input id="push-visits" type="checkbox" style="width:auto" ${opts.pushWebhook.configured ? (opts.pushWebhook.watchVisits ? "checked" : "") : "checked"}>
@@ -709,7 +709,7 @@ export function renderSetupPage(opts: {
         <span class="meta">Security &amp; credentials</span>
         <div class="actions" style="margin-top:0">
           <button class="btn" type="button" onclick="rotate('ping')">Rotate phone token</button>
-          <button class="btn danger" type="button" onclick="rotate('mcp')">Rotate Dot token &amp; revoke</button>
+          <button class="btn danger" type="button" onclick="rotate('mcp')">Rotate agent token &amp; revoke</button>
           <form method="POST" action="/logout" style="margin:0"><button class="btn" type="submit">Sign out</button></form>
         </div>
       </div>
@@ -910,6 +910,28 @@ export function renderSetupPage(opts: {
         }
       }
 
+      function renderPushWebhookState(pw, syncCheckbox) {
+        if (!pw) return;
+        const configured = Boolean(pw.configured);
+        const host = pw.host || '';
+        const summary = document.getElementById('push-summary');
+        const urlLabel = document.getElementById('push-url-label');
+        const urlInput = document.getElementById('push-url');
+        const keyLabel = document.getElementById('push-key-label');
+        const keyInput = document.getElementById('push-key');
+        const visitsInput = document.getElementById('push-visits');
+        if (summary) summary.textContent = 'Push webhook (Grok Bot)' + (configured ? ' · Active' : '');
+        if (urlLabel) {
+          urlLabel.textContent = 'Webhook URL' + (configured && host ? ' (saved for ' + host + ' — leave blank to keep)' : '');
+        }
+        if (urlInput) urlInput.placeholder = configured && host ? 'Saved (' + host + ')' : 'https://...';
+        if (keyLabel) keyLabel.textContent = 'Bearer key' + (configured ? ' (saved — leave blank to keep)' : '');
+        if (keyInput) keyInput.placeholder = configured ? 'Saved' : 'Paste Bearer key';
+        if (visitsInput && syncCheckbox) visitsInput.checked = configured ? Boolean(pw.watchVisits) : true;
+        document.getElementById('push-test-btn').disabled = !configured;
+        document.getElementById('push-remove-btn').disabled = !configured;
+      }
+
       async function savePushWebhook() {
         const url = document.getElementById('push-url').value.trim();
         const key = document.getElementById('push-key').value.trim();
@@ -923,10 +945,9 @@ export function renderSetupPage(opts: {
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error || ('Save failed (HTTP ' + res.status + ').'));
+          document.getElementById('push-url').value = '';
           document.getElementById('push-key').value = '';
-          document.getElementById('push-key').placeholder = 'Saved';
-          document.getElementById('push-test-btn').disabled = false;
-          document.getElementById('push-remove-btn').disabled = false;
+          renderPushWebhookState({ configured: true, host: data.host, watchVisits: data.watchVisits }, true);
           showPushFeedback('Push webhook saved.', false);
           refreshStatus();
         } catch (err) {
@@ -960,9 +981,7 @@ export function renderSetupPage(opts: {
           if (!res.ok) throw new Error('Remove failed (HTTP ' + res.status + ').');
           document.getElementById('push-url').value = '';
           document.getElementById('push-key').value = '';
-          document.getElementById('push-key').placeholder = 'Paste Bearer key';
-          document.getElementById('push-test-btn').disabled = true;
-          document.getElementById('push-remove-btn').disabled = true;
+          renderPushWebhookState({ configured: false, host: null, watchVisits: false }, true);
           showPushFeedback('Push webhook removed.', false);
           refreshStatus();
         } catch (err) {
@@ -973,7 +992,10 @@ export function renderSetupPage(opts: {
       async function rotate(which) {
         const errEl = document.getElementById('sec-error');
         errEl.classList.add('hidden');
-        if (!confirm('Rotate ' + which + ' credentials? Existing ' + which + ' clients will need the new config.')) return;
+        const msg = which === 'ping'
+          ? 'Rotate phone token? Existing phone senders will need the new config.'
+          : 'Rotate agent MCP credentials and remove any saved push webhook? Existing clients will need to reconnect.';
+        if (!confirm(msg)) return;
         try {
           const res = await fetch('/api/rotate', {
             method: 'POST',
@@ -1057,6 +1079,9 @@ export function renderSetupPage(opts: {
           if (Array.isArray(data.subscriptions)) {
             knownSubs = data.subscriptions;
             renderSubscriptions(knownSubs);
+          }
+          if (data.pushWebhook) {
+            renderPushWebhookState(data.pushWebhook, false);
           }
           updateConnMeta();
           if (knownPhonePaired) {

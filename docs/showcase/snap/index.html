@@ -215,7 +215,9 @@ h1 {
 .opt-tip { position: absolute; left: calc(100% + 14px); top: 50%; width: 248px; padding: 10px 13px; border-radius: 12px; font-size: 13px; font-weight: 400; line-height: 1.4; letter-spacing: 0; color: var(--bg); background: var(--ink); box-shadow: 0 14px 32px -10px var(--shade); pointer-events: none; opacity: 0; transform: translate(-4px, -50%); transition: opacity 0.16s ease, transform 0.18s ease; }
 .opt-tip::after { content: ""; position: absolute; right: 100%; top: 50%; margin-top: -5px; border: 5px solid transparent; border-right-color: var(--ink); }
 .agent-opt.is-disabled:hover .opt-tip, .agent-opt.is-disabled:focus-visible .opt-tip, .agent-opt.is-disabled.tip-open .opt-tip { opacity: 1; transform: translate(0, -50%); }
-@media (max-width: 639px) { .opt-tip { left: 4px; right: 4px; width: auto; top: auto; bottom: calc(100% + 6px); transform: translateY(4px); } .opt-tip::after { right: auto; left: 24px; top: 100%; margin-top: 0; border-right-color: transparent; border-top-color: var(--ink); } .agent-opt.is-disabled:hover .opt-tip, .agent-opt.is-disabled:focus-visible .opt-tip, .agent-opt.is-disabled.tip-open .opt-tip { transform: none; } }
+.agent-menu.tip-above .opt-tip { left: 4px; right: 4px; width: auto; top: auto; bottom: calc(100% + 6px); transform: translateY(4px); }
+.agent-menu.tip-above .opt-tip::after { right: auto; left: 24px; top: 100%; margin-top: 0; border-right-color: transparent; border-top-color: var(--ink); }
+.agent-menu.tip-above .agent-opt.is-disabled:hover .opt-tip, .agent-menu.tip-above .agent-opt.is-disabled:focus-visible .opt-tip, .agent-menu.tip-above .agent-opt.is-disabled.tip-open .opt-tip { transform: none; }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-6px) scale(0.96); } }
 
 .btn {
@@ -900,7 +902,7 @@ html.snap-lock { scroll-snap-type: y mandatory; }
   </div>
 </main>
 
-<script src="../../assets/agent.js?v=9" defer></script>
+<script src="../../assets/agent.js?v=10" defer></script>
 <script src="../assets/ink-data.js?v=6" defer></script>
 <script src="../assets/ink.js?v=6" defer></script>
 <script src="site.js?v=3" defer></script>

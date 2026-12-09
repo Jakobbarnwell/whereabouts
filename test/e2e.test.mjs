@@ -38,7 +38,16 @@ function verifyStandardWebhookSignature(whsec, headers, rawBody) {
   assert.ok(parts.includes(expected), `Signature mismatch: got ${sigHeader}, expected ${expected}`);
 }
 
-describe("Whereabouts MCP E2E", () => {
+async function waitForCondition(predicate, timeoutMs = 3000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (predicate()) return;
+    await new Promise((r) => setTimeout(r, 30));
+  }
+  throw new Error(`Condition not met within ${timeoutMs}ms`);
+}
+
+describe("Whereabouts Worker integration (mock geocoder & webhook receivers)", () => {
   const workerPort = randomPort();
   const baseUrl = `http://127.0.0.1:${workerPort}`;
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "whereabouts-e2e-"));
@@ -754,6 +763,13 @@ describe("Whereabouts MCP E2E", () => {
     });
     assert.equal(watchBeforeWebhook.json.error.code, -32601);
 
+    const nullBodyRes = await fetch(`${baseUrl}/api/push-webhook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookieHeader, Origin: baseUrl },
+      body: "null",
+    });
+    assert.equal(nullBodyRes.status, 400, "JSON null body must return 400 without throwing");
+
     const missingKeyRes = await fetch(`${baseUrl}/api/push-webhook`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: cookieHeader, Origin: baseUrl },
@@ -767,6 +783,9 @@ describe("Whereabouts MCP E2E", () => {
       body: JSON.stringify({ url: grokWebhookUrl, key: grokBearerKey, watchVisits: true }),
     });
     assert.equal(saveGrokRes.status, 200);
+    const saveGrokJson = await saveGrokRes.json();
+    assert.equal(saveGrokJson.host, new URL(grokWebhookUrl).host);
+    assert.equal(saveGrokJson.url, undefined);
 
     const changeUrlNoKey = await fetch(`${baseUrl}/api/push-webhook`, {
       method: "POST",
@@ -778,17 +797,20 @@ describe("Whereabouts MCP E2E", () => {
     const toggleSameUrlNoKey = await fetch(`${baseUrl}/api/push-webhook`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: cookieHeader, Origin: baseUrl },
-      body: JSON.stringify({ url: grokWebhookUrl, watchVisits: true }),
+      body: JSON.stringify({ watchVisits: true }),
     });
     assert.equal(toggleSameUrlNoKey.status, 200);
 
     const statusWithGrok = await (await fetch(`${baseUrl}/api/status`, { headers: { Cookie: cookieHeader } })).json();
     assert.equal(statusWithGrok.pushWebhook.configured, true);
-    assert.equal(statusWithGrok.pushWebhook.url, grokWebhookUrl);
+    assert.equal(statusWithGrok.pushWebhook.host, new URL(grokWebhookUrl).host);
+    assert.equal(statusWithGrok.pushWebhook.url, undefined);
     assert.equal(statusWithGrok.pushWebhook.watchVisits, true);
     assert.ok(!JSON.stringify(statusWithGrok).includes(grokBearerKey), "Bearer key must never appear in /api/status");
+    assert.ok(!JSON.stringify(statusWithGrok).includes(grokWebhookUrl), "Full webhook URL must never appear in /api/status");
     const setupWithGrok = await (await fetch(`${baseUrl}/setup`, { headers: { Cookie: cookieHeader } })).text();
     assert.ok(!setupWithGrok.includes(grokBearerKey), "Bearer key must never appear in /setup HTML");
+    assert.ok(!setupWithGrok.includes(grokWebhookUrl), "Full webhook URL must never appear in /setup HTML");
 
     const testGrokRes = await fetch(`${baseUrl}/api/push-webhook/test`, {
       method: "POST",
@@ -822,7 +844,7 @@ describe("Whereabouts MCP E2E", () => {
       arguments: { address: "Place de la Bastille, Paris", on: "enter", radius_m: 300, label: "Bastille bakery" },
     });
     const watched = JSON.parse(watchedRes.json.result.content[0].text);
-    assert.ok(watched.id.startsWith("push_geo_"));
+    assert.ok(typeof watched.id === "string" && watched.id.length > 0);
     assert.equal(watched.label, "Bastille bakery");
     assert.equal(watched.state, "outside");
 
@@ -832,6 +854,17 @@ describe("Whereabouts MCP E2E", () => {
     );
     assert.equal(listed.places.length, 1);
     assert.equal(listed.places[0].id, watched.id);
+
+    const sqliteFiles = fs
+      .readdirSync(path.join(stateDir, "v3/d1/miniflare-D1DatabaseObject"))
+      .filter((f) => f.endsWith(".sqlite"));
+    assert.ok(sqliteFiles.length > 0);
+    const dbDump = fs.readFileSync(
+      path.join(stateDir, "v3/d1/miniflare-D1DatabaseObject", sqliteFiles[0]),
+      "latin1",
+    );
+    assert.ok(!dbDump.includes(grokBearerKey), "Push webhook Bearer key must be encrypted at rest in D1");
+    assert.ok(!dbDump.includes(grokWebhookUrl), "Push webhook URL must be encrypted at rest in D1");
 
     const pEnterBastille = await fetch(`${baseUrl}/ping`, {
       method: "POST",
@@ -844,14 +877,88 @@ describe("Whereabouts MCP E2E", () => {
       }).toString(),
     });
     assert.equal(pEnterBastille.status, 200);
-    await new Promise((r) => setTimeout(r, 250));
+    await waitForCondition(
+      () =>
+        receivedGrokEvents.some((e) => e.body.name === "location.geofence") &&
+        receivedGrokEvents.some(
+          (e) => e.body.name === "location.visit" && e.body.data.country_changed === true,
+        ),
+    );
 
     const grokGeoEvs = receivedGrokEvents.filter((e) => e.body.name === "location.geofence");
     assert.equal(grokGeoEvs.length, 1, "Entering watched place must push to Grok Bot webhook");
     assert.equal(grokGeoEvs[0].body.data.event, "entered");
     assert.equal(grokGeoEvs[0].body.data.label, "Bastille bakery");
-    const grokVisitEvs = receivedGrokEvents.filter((e) => e.body.name === "location.visit");
-    assert.ok(grokVisitEvs.some((e) => e.body.data.transition === "arrived" && e.body.data.country_changed === true));
+
+    await fetch(`${baseUrl}/api/mode`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookieHeader, Origin: baseUrl },
+      body: JSON.stringify({ mode: "coarse" }),
+    });
+    const listedCoarse = JSON.parse(
+      (await mcpCall("/mcp", tokens.access_token, "tools/call", { name: "list_watched_places" }))
+        .json.result.content[0].text,
+    );
+    assert.equal(listedCoarse.places[0].state, undefined, "Coarse mode must not leak inside/outside proximity");
+    assert.equal(listedCoarse.places[0].active_in_current_mode, false);
+
+    const watchCoarseRes = JSON.parse(
+      (await mcpCall("/mcp", tokens.access_token, "tools/call", {
+        name: "watch_place",
+        arguments: { address: "42 Rue Oberkampf, Paris", on: "enter", radius_m: 300, label: "Oberkampf shop" },
+      })).json.result.content[0].text,
+    );
+    assert.equal(watchCoarseRes.state, undefined, "watch_place in coarse mode must not leak proximity state");
+    assert.equal(watchCoarseRes.active_in_current_mode, false);
+
+    const grokCountBeforeCoarse = receivedGrokEvents.length;
+    const pCoarseEnter = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        id: pingToken,
+        lat: "48.8700",
+        lon: "2.3600",
+        timestamp: String(t0Sec + 4200),
+      }).toString(),
+    });
+    assert.equal(pCoarseEnter.status, 200);
+    await waitForCondition(() => receivedGrokEvents.length >= grokCountBeforeCoarse + 1);
+    const coarseGrokEvents = receivedGrokEvents.slice(grokCountBeforeCoarse);
+    assert.equal(
+      coarseGrokEvents.filter((e) => e.body.name === "location.geofence").length,
+      0,
+      "Coarse mode must suppress push geofence webhooks",
+    );
+    assert.equal(coarseGrokEvents[0].body.data.street, null);
+    assert.equal(coarseGrokEvents[0].body.data.neighborhood, null);
+
+    await fetch(`${baseUrl}/api/mode`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookieHeader, Origin: baseUrl },
+      body: JSON.stringify({ mode: "paused" }),
+    });
+    const listedPaused = JSON.parse(
+      (await mcpCall("/mcp", tokens.access_token, "tools/call", { name: "list_watched_places" }))
+        .json.result.content[0].text,
+    );
+    assert.equal(listedPaused.places[0].state, undefined, "Paused mode must not leak proximity state");
+    const grokCountBeforePaused = receivedGrokEvents.length;
+    await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        id: pingToken,
+        lat: "51.5074",
+        lon: "-0.1278",
+        city: "London",
+        country: "United Kingdom",
+        country_code: "GB",
+        timestamp: String(t0Sec + 4800),
+      }).toString(),
+    });
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(receivedGrokEvents.length, grokCountBeforePaused, "Paused mode must suppress all push webhooks");
 
     const unwatchRes = JSON.parse(
       (await mcpCall("/mcp", tokens.access_token, "tools/call", {

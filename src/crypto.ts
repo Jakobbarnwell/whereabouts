@@ -69,6 +69,45 @@ export async function hmacSha256(keyBytes: Uint8Array, data: Uint8Array): Promis
   return new Uint8Array(sig);
 }
 
+async function deriveAesKey(secret: string): Promise<CryptoKey> {
+  const keyMaterial = await crypto.subtle.digest(
+    "SHA-256",
+    encoder.encode(`whereabouts-aes-v1:${secret}`),
+  );
+  return crypto.subtle.importKey("raw", keyMaterial, { name: "AES-GCM" }, false, [
+    "encrypt",
+    "decrypt",
+  ]);
+}
+
+export async function encryptSecret(sessionSecret: string, plaintext: string): Promise<string> {
+  const key = await deriveAesKey(sessionSecret);
+  const iv = new Uint8Array(12);
+  crypto.getRandomValues(iv);
+  const ciphertext = new Uint8Array(
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoder.encode(plaintext)),
+  );
+  const combined = new Uint8Array(iv.length + ciphertext.length);
+  combined.set(iv, 0);
+  combined.set(ciphertext, iv.length);
+  return `enc:v1:${toBase64(combined)}`;
+}
+
+export async function decryptSecret(sessionSecret: string, stored: string): Promise<string | null> {
+  if (!stored.startsWith("enc:v1:")) return null;
+  try {
+    const combined = fromBase64(stored.slice("enc:v1:".length));
+    if (combined.length <= 12) return null;
+    const iv = combined.slice(0, 12);
+    const ciphertext = combined.slice(12);
+    const key = await deriveAesKey(sessionSecret);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+    return new TextDecoder().decode(plain);
+  } catch {
+    return null;
+  }
+}
+
 export async function signSessionToken(secret: string, ttlSec = 60 * 60 * 24 * 30): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + ttlSec;
   const payload = `v1.${exp}`;

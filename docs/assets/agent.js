@@ -108,7 +108,7 @@
       }
       o.innerHTML = '<svg class="opt-ic" aria-hidden="true"><use href="#ai-' + a.icon + '"/></svg><span class="opt-name"></span><span class="opt-by"></span><svg class="opt-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
       o.querySelector(".opt-name").textContent = a.menu;
-      o.querySelector(".opt-by").textContent = a.disabled ? "Soon" : a.by;
+      o.querySelector(".opt-by").textContent = a.by;
       if (a.disabled && a.reason) {
         var tip = document.createElement("span");
         tip.className = "opt-tip";
@@ -148,6 +148,7 @@
     var below = r.bottom + gap + h <= vh - m || r.top - gap - h < m;
     var top = below ? r.bottom + gap : r.top - gap - h;
     menu.classList.toggle("up", !below);
+    menu.classList.toggle("tip-above", left + w + 264 > vw - m);
     menu.style.left = Math.round(left + sx) + "px";
     menu.style.top = Math.round(top + sy) + "px";
   }

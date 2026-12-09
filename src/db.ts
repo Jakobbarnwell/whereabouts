@@ -1,4 +1,11 @@
-import { hashPassword, randomToken, sha256Hex, timingSafeEqualStr } from "./crypto";
+import {
+  decryptSecret,
+  encryptSecret,
+  hashPassword,
+  randomToken,
+  sha256Hex,
+  timingSafeEqualStr,
+} from "./crypto";
 import { hydrateVisitState } from "./state-machines";
 import type {
   AppConfig,
@@ -9,6 +16,8 @@ import type {
   StopRecord,
   VisitState,
 } from "./types";
+
+export const PUSH_VISIT_SUBSCRIPTION_ID = "push_visit";
 
 let schemaInitialized = false;
 
@@ -136,21 +145,36 @@ const SCHEMA_STATEMENTS = [
    END`,
 ];
 
+async function getTableColumns(db: D1Database, table: "app_config" | "event_subscriptions"): Promise<Set<string>> {
+  const { results } = await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
+  return new Set(results.map((r) => String(r.name)));
+}
+
 export async function ensureSchema(db: D1Database): Promise<void> {
   if (schemaInitialized) return;
   await db.batch(SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)));
 
-  const alterStatements = [
-    `ALTER TABLE app_config ADD COLUMN onboarding_completed_at TEXT`,
-    `ALTER TABLE app_config ADD COLUMN push_webhook_url TEXT`,
-    `ALTER TABLE app_config ADD COLUMN push_webhook_key TEXT`,
-    `ALTER TABLE event_subscriptions ADD COLUMN delivery_mode TEXT NOT NULL DEFAULT 'mcp_webhook'`,
-  ];
-  for (const sql of alterStatements) {
-    try {
-      await db.prepare(sql).run();
-    } catch {
-    }
+  const [configCols, subCols] = await Promise.all([
+    getTableColumns(db, "app_config"),
+    getTableColumns(db, "event_subscriptions"),
+  ]);
+  const migrations: D1PreparedStatement[] = [];
+  if (!configCols.has("onboarding_completed_at")) {
+    migrations.push(db.prepare(`ALTER TABLE app_config ADD COLUMN onboarding_completed_at TEXT`));
+  }
+  if (!configCols.has("push_webhook_url")) {
+    migrations.push(db.prepare(`ALTER TABLE app_config ADD COLUMN push_webhook_url TEXT`));
+  }
+  if (!configCols.has("push_webhook_key")) {
+    migrations.push(db.prepare(`ALTER TABLE app_config ADD COLUMN push_webhook_key TEXT`));
+  }
+  if (!subCols.has("delivery_mode")) {
+    migrations.push(
+      db.prepare(`ALTER TABLE event_subscriptions ADD COLUMN delivery_mode TEXT NOT NULL DEFAULT 'mcp_webhook'`),
+    );
+  }
+  if (migrations.length > 0) {
+    await db.batch(migrations);
   }
 
   await db
@@ -176,17 +200,22 @@ export async function getConfig(db: D1Database): Promise<AppConfig | null> {
     )
     .first<Record<string, string | null>>();
   if (!row) return null;
+  const sessionSecret = row.session_secret!;
+  const [pushWebhookUrl, pushWebhookKey] = await Promise.all([
+    row.push_webhook_url ? decryptSecret(sessionSecret, row.push_webhook_url) : Promise.resolve(null),
+    row.push_webhook_key ? decryptSecret(sessionSecret, row.push_webhook_key) : Promise.resolve(null),
+  ]);
   return {
     passwordHash: row.password_hash!,
     passwordSalt: row.password_salt!,
-    sessionSecret: row.session_secret!,
+    sessionSecret,
     pingToken: row.ping_token!,
     mcpToken: row.mcp_token!,
     sharingMode: row.sharing_mode as SharingMode,
     lastMcpSeenAt: row.last_mcp_seen_at ?? null,
     onboardingCompletedAt: row.onboarding_completed_at ?? null,
-    pushWebhookUrl: row.push_webhook_url ?? null,
-    pushWebhookKey: row.push_webhook_key ?? null,
+    pushWebhookUrl,
+    pushWebhookKey,
     createdAt: row.created_at!,
   };
 }
@@ -265,67 +294,66 @@ export async function rotateTokens(
     .bind(pingToken, mcpToken)
     .run();
   if (which === "mcp" || which === "both") {
-    await db.prepare(`DELETE FROM oauth_tokens`).run();
-    await db.prepare(`DELETE FROM event_subscriptions`).run();
-    await db
-      .prepare(
+    await db.batch([
+      db.prepare(`DELETE FROM oauth_tokens`),
+      db.prepare(`DELETE FROM event_subscriptions`),
+      db.prepare(
         `UPDATE app_config SET last_mcp_seen_at = NULL, push_webhook_url = NULL, push_webhook_key = NULL WHERE id = 1`,
-      )
-      .run();
+      ),
+    ]);
   }
   return { pingToken, mcpToken };
 }
 
 export async function savePushWebhook(
   db: D1Database,
+  sessionSecret: string,
   opts: { url: string; key: string; watchVisits: boolean },
 ): Promise<void> {
   const nowIso = new Date().toISOString();
-  await db
-    .prepare(
-      `UPDATE app_config
-       SET push_webhook_url = ?, push_webhook_key = ?, onboarding_completed_at = COALESCE(onboarding_completed_at, ?)
-       WHERE id = 1`,
-    )
-    .bind(opts.url, opts.key, nowIso)
-    .run();
+  const [encUrl, encKey] = await Promise.all([
+    encryptSecret(sessionSecret, opts.url),
+    encryptSecret(sessionSecret, opts.key),
+  ]);
 
-  await db
-    .prepare(
-      `UPDATE event_subscriptions
-       SET callback_url = ?, secret = ?, prev_secret = NULL, prev_secret_until = NULL, updated_at = ?
-       WHERE delivery_mode = 'bearer_webhook'`,
-    )
-    .bind(opts.url, opts.key, nowIso)
-    .run();
+  const stmts: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `UPDATE app_config
+         SET push_webhook_url = ?, push_webhook_key = ?, onboarding_completed_at = COALESCE(onboarding_completed_at, ?)
+         WHERE id = 1`,
+      )
+      .bind(encUrl, encKey, nowIso),
+  ];
 
   if (opts.watchVisits) {
-    await db
-      .prepare(
-        `INSERT INTO event_subscriptions
-           (id, principal, delivery_mode, event_name, arguments_json, callback_url, secret, prev_secret, prev_secret_until, refresh_before, geofence_json, state_version, created_at, updated_at)
-         VALUES ('push_visit', 'push:webhook', 'bearer_webhook', 'location.visit', '{}', ?, ?, NULL, NULL, NULL, NULL, 0, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET
-           callback_url = excluded.callback_url,
-           secret = excluded.secret,
-           updated_at = excluded.updated_at`,
-      )
-      .bind(opts.url, opts.key, nowIso, nowIso)
-      .run();
+    stmts.push(
+      db
+        .prepare(
+          `INSERT INTO event_subscriptions
+             (id, principal, delivery_mode, event_name, arguments_json, callback_url, secret, prev_secret, prev_secret_until, refresh_before, geofence_json, state_version, created_at, updated_at)
+           VALUES (?, 'push:webhook', 'bearer_webhook', 'location.visit', '{}', '', '', NULL, NULL, NULL, NULL, 0, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             updated_at = excluded.updated_at`,
+        )
+        .bind(PUSH_VISIT_SUBSCRIPTION_ID, nowIso, nowIso),
+    );
   } else {
-    await db
-      .prepare(`DELETE FROM event_subscriptions WHERE id = 'push_visit' AND delivery_mode = 'bearer_webhook'`)
-      .run();
+    stmts.push(
+      db
+        .prepare(`DELETE FROM event_subscriptions WHERE id = ? AND delivery_mode = 'bearer_webhook'`)
+        .bind(PUSH_VISIT_SUBSCRIPTION_ID),
+    );
   }
+
+  await db.batch(stmts);
 }
 
 export async function clearPushWebhook(db: D1Database): Promise<void> {
-  await db
-    .prepare(`UPDATE app_config SET push_webhook_url = NULL, push_webhook_key = NULL WHERE id = 1`)
-    .run();
-  await db
-    .prepare(`DELETE FROM event_subscriptions WHERE delivery_mode = 'bearer_webhook'`)
-    .run();
+  await db.batch([
+    db.prepare(`UPDATE app_config SET push_webhook_url = NULL, push_webhook_key = NULL WHERE id = 1`),
+    db.prepare(`DELETE FROM event_subscriptions WHERE delivery_mode = 'bearer_webhook'`),
+  ]);
 }
 
 export async function listBearerGeofences(
