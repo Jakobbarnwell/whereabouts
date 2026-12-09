@@ -1,398 +1,314 @@
 (function () {
   "use strict";
 
-  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var $ = function (s, r) { return (r || document).querySelector(s); };
-  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var root = document.documentElement;
+  var Ink = window.WAInk;
+  if (!Ink) return;
+  var TL = Ink.timeline;
 
-  var timeFmt = null;
+  var hero = document.querySelector(".hero");
+  var chapters = Array.prototype.slice.call(document.querySelectorAll(".ch"));
+  var rest = document.getElementById("rest");
+  var pin = document.querySelector(".pin");
+  var saids = Array.prototype.slice.call(document.querySelectorAll("[data-said]"));
+  var stills = Array.prototype.slice.call(document.querySelectorAll("#stills img"));
+  var tagEls = {};
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tag]"), function (el) { tagEls[el.getAttribute("data-tag")] = el; });
+  var clockNum = tagEls.clock.querySelector("span");
+
+  var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var tallQuery = window.matchMedia("(max-width: 759px), (max-aspect-ratio: 9/10)");
+  var reduced = motion.matches;
+
+  function sat(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function span(t, r) { return sat((t - r[0]) / (r[1] - r[0])); }
+
+  var geo = null;
+  function measure() {
+    tagW = {};
+    var y = window.scrollY || window.pageYOffset || 0;
+    geo = {
+      vh: window.innerHeight,
+      pin: pin.offsetHeight || window.innerHeight,
+      ch: chapters.map(function (c) {
+        var r = c.getBoundingClientRect();
+        return { top: r.top + y, h: r.height };
+      }),
+      rest: rest.getBoundingClientRect().top + y
+    };
+  }
+
+  function storyT() {
+    var y = window.scrollY || window.pageYOffset || 0, g = geo;
+    if (!g) return 0;
+    if (y < g.ch[0].top) return sat(y / Math.max(1, g.ch[0].top));
+    for (var i = 0; i < g.ch.length; i++) {
+      var c = g.ch[i];
+      var pinEnd = c.top + c.h - g.pin;
+      var next = i + 1 < g.ch.length ? g.ch[i + 1].top : g.rest;
+      if (y < pinEnd) return i + 1 + TL.pin * (y - c.top) / Math.max(1, pinEnd - c.top);
+      if (y < next) return i + 1 + TL.pin + (1 - TL.pin) * (y - pinEnd) / Math.max(1, next - pinEnd);
+    }
+    return 5 + Math.min(0.2, (y - g.rest) / g.vh * 0.2);
+  }
+
+  var lastRest = -1;
+  function setRest(t) {
+    var r = Math.round(sat((t - 4.72) / 0.26) * 100) / 100;
+    if (r !== lastRest) {
+      lastRest = r;
+      root.style.setProperty("--rest", r);
+    }
+  }
+
+  function setSaid(t) {
+    for (var i = 0; i < saids.length; i++) {
+      var on = t >= TL.said[saids[i].getAttribute("data-said")];
+      if (saids[i].classList.contains("on") !== on) saids[i].classList.toggle("on", on);
+    }
+  }
+
+  var WINDOWS = {
+    home: [[-1, 1.1]],
+    shop: [[0.62, 2.74]],
+    cafe: [[TL.route[0] + 0.06, 2.9]],
+    work: [[2.8, 4.0]],
+    paris: [[3.88, 4.3]],
+    tokyo: [[4.12, 4.4]],
+    haneda: [[4.42, 4.6]],
+    hotel: [[TL.train[1] - 0.02, 4.8]],
+    clock: [[TL.dwell[0] + 0.005, TL.dwell[1] + 0.06]]
+  };
+  var tagState = {};
+  var tagW = {};
+  function place(name, on, p, mode) {
+    var el = tagEls[name];
+    if (on !== tagState[name]) {
+      tagState[name] = on;
+      el.classList.toggle("on", on);
+    }
+    if (!on || !p) return;
+    var tw = tagW[name] || (tagW[name] = el.offsetWidth), vw = window.innerWidth;
+    var x = Math.round(p.x * 2) / 2, y = Math.round(p.y * 2) / 2;
+    if (mode === "above") {
+      x = Math.min(Math.max(x, 8 + tw / 2), vw - 8 - tw / 2);
+      el.style.transform = "translate3d(" + x + "px," + (y - 22) + "px,0) translate(-50%,-100%)";
+    } else if (x + 14 + tw > vw - 8 && x - 14 - tw > 8) {
+      el.style.transform = "translate3d(" + (x - 14) + "px," + y + "px,0) translate(-100%,-50%)";
+    } else {
+      el.style.transform = "translate3d(" + (x + 14) + "px," + y + "px,0) translate(0,-50%)";
+    }
+  }
+
+  var note = { until: 0, at: null };
+  function setTags(info) {
+    var t = info.t;
+    for (var name in WINDOWS) {
+      var on = false;
+      for (var k = 0; k < WINDOWS[name].length; k++) {
+        var w = WINDOWS[name][k];
+        if (t >= w[0] && t < w[1]) on = true;
+      }
+      if (name === "home" && t < 0.05 && performance.now() - started < 1400 && !reduced) on = false;
+      var p = name === "clock" ? info.at.you : info.at[name];
+      if (name === "clock" && on) clockNum.textContent = String(Math.max(1, Math.round(10 * span(t, TL.dwell))));
+      place(name, on, p, name === "clock" ? "above" : "side");
+    }
+    var noteOn = note.at && performance.now() < note.until && t < 0.9;
+    place("note", !!noteOn, noteOn ? api.project(note.at) : null, "above");
+  }
+
+  function stillIndex(t) {
+    if (t < 0.75) return 0;
+    if (t >= 4.75) return 5;
+    return Math.floor(t + 0.25);
+  }
+  var stillOn = -1;
+  function setStill(t) {
+    var k = stillIndex(t);
+    if (k === stillOn) return;
+    stillOn = k;
+    stills.forEach(function (img, i) { img.classList.toggle("on", i === k); });
+  }
+  function loadStills() {
+    var v = tallQuery.matches ? "tall" : "wide";
+    stills.forEach(function (img) {
+      var src = "assets/media/ink-" + img.getAttribute("data-k") + "-" + v + ".jpg";
+      if (img.getAttribute("src") !== src) img.setAttribute("src", src);
+    });
+  }
+
+  var api = null, started = performance.now(), fallbackRaf = 0;
+
+  function fallbackFrame() {
+    fallbackRaf = 0;
+    var t = Ink.snap(storyT());
+    setSaid(t);
+    setRest(t);
+    setStill(t);
+  }
+  function scheduleFallback() {
+    if (!fallbackRaf) fallbackRaf = requestAnimationFrame(fallbackFrame);
+  }
+
+  function toFallback() {
+    if (api) {
+      api.stop();
+      api = null;
+    }
+    root.classList.remove("live");
+    root.classList.add("nogl");
+    Object.keys(tagEls).forEach(function (k) { tagEls[k].classList.remove("on"); });
+    loadStills();
+    stillOn = -1;
+    scheduleFallback();
+  }
+
+  var hold = { timer: 0, x: 0, y: 0, active: false, at: null, noted: false };
+
+  function onFrame(info) {
+    setSaid(info.t);
+    setRest(info.t);
+    setTags(info);
+    if (hold.active) {
+      if (info.t > 0.62) endHold();
+      else if (!hold.noted && api.holdTick() >= 1) {
+        hold.noted = true;
+        note.at = hold.at;
+        note.until = performance.now() + 2600;
+      }
+    }
+  }
+
+  measure();
   try {
-    timeFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+    api = Ink.create(document.getElementById("ink"), { reduced: reduced, onFrame: onFrame, onLost: toFallback });
   } catch (e) {
-    timeFmt = null;
+    api = null;
   }
 
-  function parisParts(now) {
-    try {
-      var p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(now);
-      var h = 0, m = 0;
-      p.forEach(function (x) {
-        if (x.type === "hour") h = parseInt(x.value, 10) % 24;
-        if (x.type === "minute") m = parseInt(x.value, 10);
-      });
-      return { h: h, m: m };
-    } catch (e) {
-      return { h: now.getUTCHours() + 1, m: now.getUTCMinutes() };
-    }
-  }
-
-  function tick() {
-    var now = new Date();
-    if (timeFmt) {
-      var s = timeFmt.format(now).replace(",", "");
-      $$("[data-paris-time]").forEach(function (el) { if (el.textContent !== s) el.textContent = s; });
-    }
-    var pp = parisParts(now);
-    var hh = $("#clock .hh"), mm = $("#clock .mm");
-    if (hh && mm) {
-      hh.style.transform = "rotate(" + ((pp.h % 12) * 30 + pp.m * 0.5) + "deg)";
-      mm.style.transform = "rotate(" + pp.m * 6 + "deg)";
-    }
-  }
-  tick();
-  setInterval(tick, 10000);
-
-  var panel = $("#panel");
-  var orb = $("#orb");
-  var pin = $("#pin");
-  var bubble = $("#bubble");
-  var statusEl = $("#status");
-  var nPings = $("#n-pings");
-  var nSpoke = $("#n-spoke");
-  var streetEl = panel ? $('[data-field="street"]', panel) : null;
-  var hoodEl = panel ? $('[data-field="neighborhood"]', panel) : null;
-  var mode = "normal";
-  var lastStreet = "Rue du Général Blaise";
-  var bubbleTimer = 0;
-
-  function setStatus(text, walking) {
-    if (!statusEl) return;
-    statusEl.lastElementChild.textContent = text;
-    statusEl.classList.toggle("walk", !!walking);
-  }
-
-  function blink(el) {
-    if (!el || reduced) return;
-    el.classList.remove("blink");
-    void el.offsetWidth;
-    el.classList.add("blink");
-  }
-
-  function renderFields() {
-    if (!panel) return;
-    panel.classList.toggle("is-paused", mode === "paused");
-    if (mode === "city") {
-      streetEl.textContent = "Hidden in City only";
-      hoodEl.textContent = "Hidden in City only";
-      streetEl.classList.add("hid");
-      hoodEl.classList.add("hid");
-      setStatus("Dot sees the city, not the street", false);
-    } else {
-      streetEl.textContent = lastStreet;
-      hoodEl.textContent = "Paris 11e Arrondissement";
-      streetEl.classList.remove("hid");
-      hoodEl.classList.remove("hid");
-    }
-    if (mode === "paused") setStatus("Paused from your dashboard", false);
-    if (pin) pin.classList.toggle("off", mode !== "normal");
-  }
-
-  var map = null;
-  function onEvent(name, data) {
-    if (name === "reset") {
-      if (nPings) nPings.textContent = "0";
-      if (nSpoke) nSpoke.textContent = "0";
-      if (bubble) bubble.classList.remove("show", "done");
-      if (mode === "normal") setStatus("Walking home", true);
-      return;
-    }
-    if (name === "street") {
-      lastStreet = data.name;
-      if (mode === "normal") {
-        streetEl.textContent = data.name;
-        blink(streetEl);
-      }
-      return;
-    }
-    if (name === "ping") {
-      if (nPings) nPings.textContent = String(data.count);
-      return;
-    }
-    if (name === "nudge") {
-      if (nSpoke) nSpoke.textContent = String(data.spoke);
-      if (bubble) {
-        bubble.classList.remove("done");
-        bubble.classList.add("show");
-      }
-      return;
-    }
-    if (name === "unsub") {
-      if (bubble) bubble.classList.add("done");
-      clearTimeout(bubbleTimer);
-      if (!reduced) bubbleTimer = setTimeout(function () { if (bubble) bubble.classList.remove("show"); }, 2600);
-      return;
-    }
-    if (name === "arrive") {
-      if (mode === "normal") setStatus("Arrived. Noted silently", false);
-      return;
-    }
-  }
-
-  function placePin(api) {
-    if (!pin || !api.webgl) return;
-    var p = api.project(0, 0, 0);
-    if (!p) return;
-    pin.style.transform = "translate3d(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px,0)";
-  }
-
-  function startMap() {
-    var canvas = $("#map");
-    if (!canvas || !orb || !window.WAMap) {
-      if (orb) orb.classList.add("on");
-      return;
-    }
-    map = window.WAMap.create({
-      canvas: canvas,
-      frame: orb,
-      reduced: reduced,
-      onEvent: onEvent,
-      onFrame: placePin,
-      onLost: function () { orb.classList.remove("gl"); }
-    });
-    if (!map) { orb.classList.add("on"); return; }
-    if (map.webgl) orb.classList.add("gl");
-    requestAnimationFrame(function () { orb.classList.add("on"); });
-    map.start();
-    var heroVisible = true;
-    function sync() { map.setVisible(heroVisible && !document.hidden); }
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (entries) {
-        heroVisible = entries[0].isIntersecting;
-        sync();
-      }, { threshold: 0 }).observe(orb);
-    }
-    document.addEventListener("visibilitychange", sync);
-    var rt = 0;
-    window.addEventListener("resize", function () {
-      clearTimeout(rt);
-      rt = setTimeout(function () { map.layout(); }, 120);
-    });
-  }
-
-  $$(".seg button[data-mode]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      mode = b.getAttribute("data-mode");
-      $$(".seg button[data-mode]").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
-      if (map) map.setMode(mode);
-      if (!map || !map.webgl) {
-        var still = $(".orb-fallback");
-        if (still) still.src = "assets/media/hero-" + mode + ".jpg";
-      }
-      renderFields();
-      if (mode === "normal") {
-        var s = map && map.sim;
-        if (s && s.arrived) setStatus("Arrived. Noted silently", false);
-        else setStatus("Walking home", true);
-      }
-    });
-  });
-
-  var picks = $$(".what-list button");
-  var metro = $("#metro");
-  var whatVisible = false;
-  function playMetro() {
-    if (!metro) return;
-    var on = $('#disc figure[data-k="quiet"]').classList.contains("on");
-    if (on && whatVisible && !reduced) {
-      if (metro.preload !== "auto") metro.preload = "auto";
-      var pr = metro.play();
-      if (pr && pr.catch) pr.catch(function () {});
-    } else if (!metro.paused) {
-      metro.pause();
-    }
-  }
-  function pick(k) {
-    picks.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-k") === k ? "true" : "false"); });
-    $$("#disc figure, .say > div, .what-fact > p").forEach(function (el) {
-      el.classList.toggle("on", el.getAttribute("data-k") === k);
-    });
-    playMetro();
-  }
-  var hoverable = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-  picks.forEach(function (b) {
-    b.addEventListener("click", function () { pick(b.getAttribute("data-k")); });
-    if (hoverable) b.addEventListener("pointerenter", function () { pick(b.getAttribute("data-k")); });
-  });
-  if ("IntersectionObserver" in window && metro) {
-    new IntersectionObserver(function (e) {
-      whatVisible = e[0].isIntersecting;
-      playMetro();
-    }, { threshold: 0.2 }).observe($("#disc"));
-  }
-
-  var grid = $("#grid24");
-  if (grid) {
-    var visits = { "08:40": "v", "09:10": "v", "12:30": "v", "13:20": "v", "18:30": "v", "19:10": "v", "18:05": "d", "18:55": "d" };
-    var frag = document.createDocumentFragment();
-    for (var h = 0; h < 24; h++) {
-      var col = document.createElement("div");
-      col.className = "hour";
-      for (var m = 0; m < 60; m += 5) {
-        var key = (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
-        var dot = document.createElement("i");
-        dot.className = "pt" + (visits[key] ? " " + visits[key] : "");
-        dot.style.transitionDelay = reduced ? "0s" : ((h * 12 + m / 5) * 0.0045).toFixed(3) + "s";
-        col.appendChild(dot);
-      }
-      frag.appendChild(col);
-    }
-    grid.appendChild(frag);
-  }
-
-  var stageInput = $("#stage");
-  var stageNames = ["Deploy", "Pair your phone", "Connect ChatGPT", "Start Dot"];
-  function setStage(n, fromInput) {
-    n = Math.max(1, Math.min(4, n | 0));
-    if (!fromInput && stageInput) stageInput.value = String(n);
-    if (stageInput) stageInput.setAttribute("aria-valuetext", "Step " + n + " of 4: " + stageNames[n - 1]);
-    $$("[data-stage]").forEach(function (el) { el.classList.toggle("on", el.getAttribute("data-stage") === String(n)); });
-    $$(".stages button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-go") === String(n)); });
-    var fill = $("#track-fill");
-    if (fill) fill.style.width = ((n - 1) / 3) * 100 + "%";
-  }
-  if (stageInput) {
-    stageInput.addEventListener("input", function () { setStage(parseInt(stageInput.value, 10), true); });
-    $$(".stages button").forEach(function (b) {
-      b.addEventListener("click", function () { setStage(parseInt(b.getAttribute("data-go"), 10)); });
-    });
-    setStage(1);
-  }
-
-  var worker = $("#worker");
-  function cleanWorker(v) {
-    v = (v || "").trim();
-    if (!v) return "";
-    if (!/^https?:\/\//i.test(v)) v = "https://" + v;
-    try {
-      var u = new URL(v);
-      if (!/\./.test(u.hostname)) return "";
-      return "https://" + u.hostname;
-    } catch (e) {
-      return "";
-    }
-  }
-  function applyWorker() {
-    var base = cleanWorker(worker && worker.value) || "https://your-worker.workers.dev";
-    $$(".w-mcp").forEach(function (el) { el.textContent = base + "/mcp"; });
-    $$(".w-setup").forEach(function (el) { el.textContent = base + "/setup"; });
-  }
-  if (worker) {
-    try {
-      var saved = localStorage.getItem("wa-worker");
-      if (saved) worker.value = saved;
-    } catch (e) {}
-    applyWorker();
-    worker.addEventListener("input", function () {
-      applyWorker();
-      try {
-        var c = cleanWorker(worker.value);
-        if (c) localStorage.setItem("wa-worker", c); else localStorage.removeItem("wa-worker");
-      } catch (e) {}
-    });
-  }
-
-  function copyText(text, btn, label) {
-    function done(ok) {
-      if (!btn) return;
-      btn.textContent = ok ? "Copied" : "Select and copy";
-      setTimeout(function () { btn.textContent = label; }, 1800);
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
-    } else {
-      done(fallbackCopy(text));
-    }
-  }
-  function fallbackCopy(text) {
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    var ok = false;
-    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-    document.body.removeChild(ta);
-    return ok;
-  }
-  $$(".copy-btn").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var src = $(b.getAttribute("data-copy"));
-      if (src) copyText(src.textContent, b, "Copy");
-    });
-  });
-
-  var prompts = [
-    "Subscribe to location.visit on Whereabouts. Treat arrivals and departures as silent background context — update your notes and stay quiet unless something genuinely needs my attention (a new country, a delivery while I'm out, or a flight/appointment I'm running late for).",
-    "Subscribe to location.visit with country_only: true on Whereabouts. Whenever I land in a new country, check my email and calendar and send my hotel address in local script, fastest airport route, and eSIM/roaming status.",
-    "Subscribe to location.geofence on Whereabouts for 42 Rue Oberkampf, Paris (on: enter, radius_m: 300). Remind me to pick up my parcel with code 849201 when I walk nearby, then unsubscribe."
-  ];
-  var promptText = $("#prompt-text");
-  var current = 0;
-  $$(".prompt-tabs button").forEach(function (b) {
-    b.addEventListener("click", function () {
-      current = parseInt(b.getAttribute("data-p"), 10);
-      $$(".prompt-tabs button").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
-      if (promptText) promptText.textContent = prompts[current];
-    });
-  });
-  var copyPrompt = $("#copy-prompt");
-  if (copyPrompt) copyPrompt.addEventListener("click", function () { copyText(prompts[current], copyPrompt, "Copy prompt"); });
-
-  var mini = $("#mini");
-  if (mini) {
-    var mb = $("button", mini);
-    mb.addEventListener("click", function () {
-      var stopped = mini.classList.toggle("stopped");
-      mb.textContent = stopped ? "Undo" : "Stop";
-    });
-  }
-
-  var qr = $("#qr");
-  if (qr && qr.getContext) {
-    var ctx = qr.getContext("2d");
-    var N = 29, seed = 20261209;
-    function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, N, N);
-    ctx.fillStyle = "#1c1c1c";
-    function finder(x, y) {
-      ctx.fillRect(x, y, 7, 7);
-      ctx.clearRect(x + 1, y + 1, 5, 5);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(x + 1, y + 1, 5, 5);
-      ctx.fillStyle = "#1c1c1c";
-      ctx.fillRect(x + 2, y + 2, 3, 3);
-    }
-    for (var y = 0; y < N; y++) {
-      for (var x = 0; x < N; x++) {
-        var inF = (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9);
-        if (!inF && rnd() > 0.52) ctx.fillRect(x, y, 1, 1);
-      }
-    }
-    finder(0, 0);
-    finder(N - 7, 0);
-    finder(0, N - 7);
-  }
-
-  var day = $("#day");
-  if ("IntersectionObserver" in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (en.isIntersecting) {
-          en.target.classList.add("in");
-          io.unobserve(en.target);
-        }
-      });
-    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
-    $$("[data-reveal]").forEach(function (el) { io.observe(el); });
-    if (day) io.observe(day);
+  if (api) {
+    root.classList.add("live");
+    api.setTarget(storyT(), true);
+    api.start();
   } else {
-    $$("[data-reveal]").forEach(function (el) { el.classList.add("in"); });
-    if (day) day.classList.add("in");
+    toFallback();
   }
 
-  renderFields();
-  startMap();
+  function onScroll() {
+    if (api) api.setTarget(storyT());
+    else scheduleFallback();
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+
+  var resizeRaf = 0, lastW = window.innerWidth, lastH = window.innerHeight;
+  function onResize() {
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(function () {
+      resizeRaf = 0;
+      var w = window.innerWidth, h = window.innerHeight;
+      measure();
+      if (api) {
+        if (w !== lastW || Math.abs(h - lastH) > 140) api.resize();
+        api.setTarget(storyT(), true);
+      } else {
+        loadStills();
+        scheduleFallback();
+      }
+      lastW = w;
+      lastH = h;
+    });
+  }
+  window.addEventListener("resize", onResize);
+  window.addEventListener("load", onResize);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(onResize);
+
+  function onMotion() {
+    reduced = motion.matches;
+    if (api) api.setReduced(reduced);
+  }
+  if (motion.addEventListener) motion.addEventListener("change", onMotion);
+  else if (motion.addListener) motion.addListener(onMotion);
+
+  document.addEventListener("visibilitychange", function () {
+    if (!api) return;
+    if (document.hidden) api.stop();
+    else api.start();
+  });
+
+  var BLOCK = "a, button, input, summary, details, h1, h2, h3, p, li, .mark, .hint, .gh, .say";
+  function holdable(e) {
+    if (!api) return false;
+    if (api.info().t > 0.5) return false;
+    var el = e.target;
+    if (el && el.closest && el.closest(BLOCK)) return false;
+    return true;
+  }
+  function startHold() {
+    hold.timer = 0;
+    if (!api || hold.active) return;
+    hold.at = api.holdStart(hold.x, hold.y);
+    hold.active = true;
+    hold.noted = false;
+  }
+  function endHold() {
+    if (hold.timer) {
+      clearTimeout(hold.timer);
+      hold.timer = 0;
+    }
+    if (!hold.active) return;
+    hold.active = false;
+    if (api) api.holdEnd();
+  }
+
+  document.addEventListener("pointermove", function (e) {
+    if (e.pointerType === "mouse") {
+      if (hold.active && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < 6) return;
+      endHold();
+      hold.x = e.clientX;
+      hold.y = e.clientY;
+      if (holdable(e)) hold.timer = setTimeout(startHold, 650);
+    } else if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) {
+      endHold();
+    }
+  }, { passive: true });
+
+  document.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "mouse") {
+      endHold();
+      return;
+    }
+    endHold();
+    hold.x = e.clientX;
+    hold.y = e.clientY;
+    if (holdable(e)) hold.timer = setTimeout(startHold, 320);
+  }, { passive: true });
+
+  ["pointerup", "pointercancel"].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      if (e.pointerType !== "mouse") endHold();
+    }, { passive: true });
+  });
+  document.addEventListener("mouseleave", endHold);
+  window.addEventListener("blur", endHold);
+  document.addEventListener("contextmenu", function (e) {
+    if (hold.active) e.preventDefault();
+  });
+
+  var more = document.querySelector(".more");
+  var drawer = document.getElementById("flow");
+  if (more && drawer) {
+    var label = more.firstChild;
+    more.addEventListener("click", function () {
+      var open = more.getAttribute("aria-expanded") !== "true";
+      more.setAttribute("aria-expanded", open ? "true" : "false");
+      drawer.classList.toggle("open", open);
+      label.textContent = open ? "Show less" : "Learn more";
+      setTimeout(measure, 650);
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll(".faq details"), function (d) {
+    d.addEventListener("toggle", function () { setTimeout(measure, 50); });
+  });
 })();
