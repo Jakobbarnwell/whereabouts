@@ -43,7 +43,7 @@ const USER_LOCATION_TOOL = {
       history_days: {
         type: "number",
         description:
-          "Optional number of past days (1-365) to include clustered stops and daily country counts.",
+          "Optional number of past days (1-30) to include clustered stops and daily country counts.",
       },
       include_coordinates: {
         type: "boolean",
@@ -235,7 +235,7 @@ export async function buildUserLocationPayload(
         };
 
   if (typeof args.history_days === "number" && Number.isFinite(args.history_days) && args.history_days > 0) {
-    const days = Math.max(1, Math.min(365, Math.round(args.history_days)));
+    const days = Math.max(1, Math.min(30, Math.round(args.history_days)));
     const [stops, countryDays] = await Promise.all([
       listStops(env.DB, days, 40),
       getCountryDayCounts(env.DB, days),

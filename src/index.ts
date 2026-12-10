@@ -2,6 +2,7 @@ import { fromBase64, signSessionToken, timingSafeEqualStr, verifySessionToken } 
 import {
   AlreadyClaimedError,
   PUSH_VISIT_SUBSCRIPTION_ID,
+  checkRateLimit,
   claimInstance,
   clearPushWebhook,
   deleteSubscriptionById,
@@ -11,6 +12,7 @@ import {
   hasPhonePing,
   listActiveSubscriptions,
   markOnboardingCompleted,
+  pruneExpiredData,
   rotateTokens,
   savePushWebhook,
   setPushWebhookVisits,
@@ -38,6 +40,17 @@ import {
 import type { AppConfig, Env, EventSubscription, SharingMode } from "./types";
 
 const SESSION_COOKIE = "whereabouts_session";
+const MAX_PING_BODY_BYTES = 64 * 1024;
+const LOGIN_RATE_LIMIT = 10;
+const LOGIN_WINDOW_SEC = 15 * 60;
+const PING_AUTH_FAIL_LIMIT = 30;
+const PING_AUTH_FAIL_WINDOW_SEC = 15 * 60;
+const PING_RATE_LIMIT = 120;
+const PING_WINDOW_SEC = 60;
+
+function clientIp(request: Request): string {
+  return request.headers.get("CF-Connecting-IP")?.trim() || "unknown";
+}
 
 function buildPushWebhookSummary(
   config: AppConfig,
@@ -95,17 +108,11 @@ function isSameOrigin(request: Request, url: URL): boolean {
 
 async function authenticatePing(
   request: Request,
-  url: URL,
   rawBody: unknown,
   formParams: URLSearchParams | null,
   config: AppConfig,
 ): Promise<boolean> {
-
-  const paramToken =
-    formParams?.get("token") ??
-    formParams?.get("id") ??
-    url.searchParams.get("token") ??
-    url.searchParams.get("id");
+  const paramToken = formParams?.get("token") ?? formParams?.get("id");
   if (paramToken && (await timingSafeEqualStr(paramToken, config.pingToken))) {
     return true;
   }
@@ -157,6 +164,7 @@ export default {
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     const config = await getConfig(env.DB, env.ENCRYPTION_KEY);
     if (!config) return;
+    await pruneExpiredData(env.DB);
     const events = await evaluateVisitCronTick(env);
     if (events.length > 0) {
       ctx.waitUntil(dispatchEvents(env, events));
@@ -212,29 +220,59 @@ export default {
 
     const config = await ensureBootstrapFromEnv(env);
 
-    if (path === "/ping" && (request.method === "POST" || request.method === "GET")) {
+    if (path === "/ping") {
+      if (request.method !== "POST") {
+        return new Response("Method Not Allowed (use POST)", { status: 405 });
+      }
       if (!config) return noStoreJson({ error: "server_not_initialized" }, 503);
+
+      const ip = clientIp(request);
+      const pingRl = await checkRateLimit(env.DB, `ping:${ip}`, PING_RATE_LIMIT, PING_WINDOW_SEC);
+      if (!pingRl.allowed) {
+        return Response.json(
+          { error: "rate_limited" },
+          { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(pingRl.retryAfterSec) } },
+        );
+      }
+
+      const contentLength = Number(request.headers.get("Content-Length") ?? "0");
+      if (Number.isFinite(contentLength) && contentLength > MAX_PING_BODY_BYTES) {
+        return noStoreJson({ error: "payload_too_large" }, 413);
+      }
 
       let rawBody: unknown = null;
       let formParams: URLSearchParams | null = null;
-      if (request.method === "POST") {
-        const ct = (request.headers.get("Content-Type") ?? "").toLowerCase();
-        const text = await request.text().catch(() => "");
-        const trimmed = text.trim();
-        if (ct.includes("application/x-www-form-urlencoded")) {
-          formParams = new URLSearchParams(trimmed);
-        } else if (ct.includes("application/json") || trimmed.startsWith("{") || trimmed.startsWith("[")) {
-          try {
-            rawBody = JSON.parse(trimmed);
-          } catch {
-            rawBody = null;
-          }
-        } else if (trimmed.includes("=")) {
-          formParams = new URLSearchParams(trimmed);
+      const ct = (request.headers.get("Content-Type") ?? "").toLowerCase();
+      const text = await request.text().catch(() => "");
+      if (new TextEncoder().encode(text).byteLength > MAX_PING_BODY_BYTES) {
+        return noStoreJson({ error: "payload_too_large" }, 413);
+      }
+      const trimmed = text.trim();
+      if (ct.includes("application/x-www-form-urlencoded")) {
+        formParams = new URLSearchParams(trimmed);
+      } else if (ct.includes("application/json") || trimmed.startsWith("{") || trimmed.startsWith("[")) {
+        try {
+          rawBody = JSON.parse(trimmed);
+        } catch {
+          rawBody = null;
         }
+      } else if (trimmed.includes("=")) {
+        formParams = new URLSearchParams(trimmed);
       }
 
-      if (!(await authenticatePing(request, url, rawBody, formParams, config))) {
+      if (!(await authenticatePing(request, rawBody, formParams, config))) {
+        const failRl = await checkRateLimit(
+          env.DB,
+          `ping_auth_fail:${ip}`,
+          PING_AUTH_FAIL_LIMIT,
+          PING_AUTH_FAIL_WINDOW_SEC,
+        );
+        if (!failRl.allowed) {
+          return Response.json(
+            { error: "rate_limited" },
+            { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(failRl.retryAfterSec) } },
+          );
+        }
         return Response.json(
           { error: "unauthorized" },
           { status: 401, headers: { "WWW-Authenticate": 'Basic realm="whereabouts"' } },
@@ -248,7 +286,7 @@ export default {
       }
 
       const cfTz = typeof request.cf?.timezone === "string" ? request.cf.timezone : null;
-      const { snapshot, events, staleIgnored } = await ingestPing(env, ping, cfTz);
+      const { snapshot, events, staleIgnored } = await ingestPing(env, ping, cfTz, config.sharingMode);
       if (events.length > 0) {
         ctx.waitUntil(dispatchEvents(env, events));
       }
@@ -297,6 +335,19 @@ export default {
 
     if (path === "/login" && request.method === "POST") {
       if (!isSameOrigin(request, url)) return noStoreJson({ error: "cross_origin_forbidden" }, 403);
+      const rl = await checkRateLimit(
+        env.DB,
+        `login:${clientIp(request)}`,
+        LOGIN_RATE_LIMIT,
+        LOGIN_WINDOW_SEC,
+      );
+      if (!rl.allowed) {
+        return html(
+          renderLoginPage("Too many sign-in attempts. Please wait a few minutes and try again."),
+          429,
+          { "Retry-After": String(rl.retryAfterSec) },
+        );
+      }
       const form = await request.formData();
       const passphrase = String(form.get("passphrase") ?? "");
       if (!(await verifyPassphrase(config, passphrase))) {
@@ -404,7 +455,12 @@ export default {
       const { ping } = parsePingPayload(body, url);
       if (!ping) return noStoreJson({ error: "invalid_location" }, 400);
       const cfTz = typeof request.cf?.timezone === "string" ? request.cf.timezone : null;
-      const { snapshot, events } = await ingestPing(env, { ...ping, source: "browser" }, cfTz);
+      const { snapshot, events } = await ingestPing(
+        env,
+        { ...ping, source: "browser" },
+        cfTz,
+        config.sharingMode,
+      );
       if (events.length > 0) ctx.waitUntil(dispatchEvents(env, events));
       return noStoreJson({ ok: true, snapshot, events_emitted: events.length });
     }

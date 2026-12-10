@@ -1,10 +1,32 @@
 import { getCachedGeocode, setCachedGeocode } from "./db";
-import type { Env, GeoPlaceContext, NormalizedPing } from "./types";
+import type { Env, GeoPlaceContext, NormalizedPing, SharingMode } from "./types";
 
 const DEFAULT_NOMINATIM_BASE = "https://nominatim.openstreetmap.org";
+const MAX_PLACE_FIELD_LEN = 80;
+const MAX_DISPLAY_NAME_LEN = 160;
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/g;
+const TZ_CHARS_RE = /^[A-Za-z0-9_+\-/]{1,64}$/;
+const COUNTRY_CODE_RE = /^[A-Z]{2}$/;
 
 export function isValidCoord(lat: number, lon: number): boolean {
   return lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+}
+
+export function sanitizePlaceField(value: unknown, maxLen = MAX_PLACE_FIELD_LEN): string | null {
+  if (typeof value !== "string") return null;
+  const cleaned = value.replace(CONTROL_CHAR_RE, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned) return null;
+  return cleaned.slice(0, maxLen);
+}
+
+export function isValidTimeZone(tz: string): boolean {
+  if (!TZ_CHARS_RE.test(tz)) return false;
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function formatLocalTime(isoTimestamp: string, timezone: string | null): string | null {
@@ -24,39 +46,57 @@ export function formatLocalTime(isoTimestamp: string, timezone: string | null): 
   }
 }
 
-function reverseGridKey(lat: number, lon: number): string {
-
-  return `rev:${lat.toFixed(4)},${lon.toFixed(4)}`;
+function emptyGeo(timezone: string | null): GeoPlaceContext {
+  return {
+    neighborhood: null,
+    street: null,
+    city: null,
+    country: null,
+    countryCode: null,
+    timezone,
+  };
 }
 
 export async function reverseGeocode(
   env: Env,
   ping: NormalizedPing,
   cfTimezone: string | null,
+  sharingMode: SharingMode = "normal",
 ): Promise<GeoPlaceContext> {
-  const tz = ping.timezoneHint ?? cfTimezone ?? null;
-  if (ping.cityHint || ping.countryHint || ping.streetHint || ping.neighborhoodHint) {
-    return {
-      neighborhood: ping.neighborhoodHint,
-      street: ping.streetHint,
-      city: ping.cityHint,
-      country: ping.countryHint,
-      countryCode: ping.countryCodeHint,
-      timezone: tz,
-    };
+  const validCfTz = cfTimezone && isValidTimeZone(cfTimezone) ? cfTimezone : null;
+  const tz = ping.timezoneHint && isValidTimeZone(ping.timezoneHint) ? ping.timezoneHint : validCfTz;
+
+  if (sharingMode === "paused") {
+    return emptyGeo(tz);
   }
 
-  const key = reverseGridKey(ping.lat, ping.lon);
+  const isCoarse = sharingMode === "coarse";
+  const precision = isCoarse ? 2 : 4;
+  const latStr = ping.lat.toFixed(precision);
+  const lonStr = ping.lon.toFixed(precision);
+  const key = `${isCoarse ? "rev-coarse" : "rev"}:${latStr},${lonStr}`;
+
   const cached = await getCachedGeocode<GeoPlaceContext>(env.DB, key);
   if (cached) {
-    return { ...cached, timezone: cached.timezone ?? tz };
+    return {
+      neighborhood: isCoarse ? null : sanitizePlaceField(cached.neighborhood),
+      street: isCoarse ? null : sanitizePlaceField(cached.street),
+      city: sanitizePlaceField(cached.city),
+      country: sanitizePlaceField(cached.country),
+      countryCode:
+        typeof cached.countryCode === "string" && COUNTRY_CODE_RE.test(cached.countryCode)
+          ? cached.countryCode
+          : null,
+      timezone: cached.timezone && isValidTimeZone(cached.timezone) ? cached.timezone : tz,
+    };
   }
 
   const base = (env.GEOCODER_BASE_URL || DEFAULT_NOMINATIM_BASE).replace(/\/$/, "");
   try {
+    const zoom = isCoarse ? 10 : 16;
     const url = `${base}/reverse?format=jsonv2&lat=${encodeURIComponent(
-      ping.lat.toFixed(5),
-    )}&lon=${encodeURIComponent(ping.lon.toFixed(5))}&zoom=16&addressdetails=1`;
+      latStr,
+    )}&lon=${encodeURIComponent(lonStr)}&zoom=${zoom}&addressdetails=1`;
     const res = await fetch(url, {
       headers: {
         "User-Agent": "whereabouts-mcp/0.2 (self-hosted personal location assistant)",
@@ -65,17 +105,22 @@ export async function reverseGeocode(
       signal: AbortSignal.timeout(4500),
     });
     if (!res.ok) {
-      return { neighborhood: null, street: null, city: null, country: null, countryCode: null, timezone: tz };
+      return emptyGeo(tz);
     }
     const data = (await res.json()) as { address?: Record<string, string> };
     const addr = data.address ?? {};
-    const neighborhood =
-      addr.neighbourhood ?? addr.suburb ?? addr.quarter ?? addr.city_district ?? null;
-    const street = [addr.house_number, addr.road].filter(Boolean).join(" ") || null;
-    const city =
-      addr.city ?? addr.town ?? addr.village ?? addr.municipality ?? addr.county ?? null;
-    const country = addr.country ?? null;
-    const countryCode = addr.country_code ? addr.country_code.toUpperCase() : null;
+    const neighborhood = isCoarse
+      ? null
+      : sanitizePlaceField(addr.neighbourhood ?? addr.suburb ?? addr.quarter ?? addr.city_district);
+    const street = isCoarse
+      ? null
+      : sanitizePlaceField([addr.house_number, addr.road].filter(Boolean).join(" "));
+    const city = sanitizePlaceField(
+      addr.city ?? addr.town ?? addr.village ?? addr.municipality ?? addr.county,
+    );
+    const country = sanitizePlaceField(addr.country);
+    const rawCode = typeof addr.country_code === "string" ? addr.country_code.trim().toUpperCase() : "";
+    const countryCode = COUNTRY_CODE_RE.test(rawCode) ? rawCode : null;
 
     const resolved: GeoPlaceContext = {
       neighborhood,
@@ -88,7 +133,7 @@ export async function reverseGeocode(
     await setCachedGeocode(env.DB, key, resolved);
     return resolved;
   } catch {
-    return { neighborhood: null, street: null, city: null, country: null, countryCode: null, timezone: tz };
+    return emptyGeo(tz);
   }
 }
 
@@ -123,7 +168,11 @@ export async function forwardGeocode(
     const lat = Number(first.lat);
     const lon = Number(first.lon);
     if (!isValidCoord(lat, lon)) return null;
-    const result = { lat, lon, displayName: first.display_name ?? trimmed };
+    const displayName =
+      sanitizePlaceField(first.display_name, MAX_DISPLAY_NAME_LEN) ??
+      sanitizePlaceField(trimmed, MAX_DISPLAY_NAME_LEN) ??
+      trimmed.slice(0, MAX_DISPLAY_NAME_LEN);
+    const result = { lat, lon, displayName };
     await setCachedGeocode(env.DB, key, result);
     return result;
   } catch {

@@ -6,13 +6,20 @@ import {
   signStandardWebhook,
   timingSafeEqualStr,
 } from "./crypto";
-import { getConfig, getLatestPing, listActiveSubscriptions, markOnboardingCompleted } from "./db";
+import {
+  countActiveGeofences,
+  getConfig,
+  getLatestPing,
+  listActiveSubscriptions,
+  markOnboardingCompleted,
+} from "./db";
 import { forwardGeocode } from "./geocode";
 import { DEFAULT_DWELL_MIN, haversineMeters } from "./state-machines";
 import type { AppConfig, DomainEvent, Env, EventSubscription, GeofenceTarget, SharingMode } from "./types";
 
 const COORDINATE_ONLY_RE =
   /^\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*[,\s]\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*$/;
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
 
 const DEFAULT_SUB_TTL_MS = 7 * 24 * 3600 * 1000;
 const MIN_SUB_TTL_MS = 5 * 60 * 1000;
@@ -22,6 +29,9 @@ const SECRET_ROTATION_WINDOW_MS = 10 * 60 * 1000;
 const MAX_EVENT_BYTES = 256 * 1024;
 const MIN_GEOFENCE_RADIUS_M = 150;
 const DEFAULT_GEOFENCE_RADIUS_M = 300;
+const MAX_GEOFENCE_ADDRESS_LEN = 200;
+const MAX_GEOFENCE_LABEL_LEN = 80;
+const MAX_ACTIVE_GEOFENCES = 50;
 
 export class McpEventError extends Error {
   constructor(
@@ -168,7 +178,14 @@ const INTERNAL_EVENT_DEFINITIONS: InternalEventDefinition[] = [
       if (typeof args.address !== "string" || args.address.trim() === "") {
         throw new McpEventError(-32602, "address is required and must be a non-empty string");
       }
-      if (COORDINATE_ONLY_RE.test(args.address)) {
+      const trimmedAddress = args.address.trim();
+      if (trimmedAddress.length > MAX_GEOFENCE_ADDRESS_LEN || CONTROL_CHAR_RE.test(trimmedAddress)) {
+        throw new McpEventError(
+          -32602,
+          `address must be single-line plain text up to ${MAX_GEOFENCE_ADDRESS_LEN} characters`,
+        );
+      }
+      if (COORDINATE_ONLY_RE.test(trimmedAddress)) {
         throw new McpEventError(
           -32602,
           "address must be a street address or place name, not raw coordinates",
@@ -188,8 +205,17 @@ const INTERNAL_EVENT_DEFINITIONS: InternalEventDefinition[] = [
           `radius_m must be at least ${MIN_GEOFENCE_RADIUS_M}`,
         );
       }
-      if (args.label !== undefined && typeof args.label !== "string") {
-        throw new McpEventError(-32602, "label must be a string");
+      if (args.label !== undefined) {
+        if (typeof args.label !== "string") {
+          throw new McpEventError(-32602, "label must be a string");
+        }
+        const trimmedLabel = args.label.trim();
+        if (trimmedLabel.length > MAX_GEOFENCE_LABEL_LEN || CONTROL_CHAR_RE.test(trimmedLabel)) {
+          throw new McpEventError(
+            -32602,
+            `label must be single-line plain text up to ${MAX_GEOFENCE_LABEL_LEN} characters`,
+          );
+        }
       }
     },
     matchesEvent(sub, _args, event) {
@@ -431,6 +457,13 @@ export async function createBearerGeofence(
     return formatWithLiveMode(JSON.parse(existing.geofence_json) as GeofenceTarget);
   }
 
+  if ((await countActiveGeofences(env.DB)) >= MAX_ACTIVE_GEOFENCES) {
+    throw new McpEventError(
+      -32602,
+      `Maximum of ${MAX_ACTIVE_GEOFENCES} active watched places reached`,
+    );
+  }
+
   const geofence = await resolveNewGeofence(env, args);
   const nowIso = new Date().toISOString();
 
@@ -602,6 +635,12 @@ export async function handleEventsSubscribe(
 
   let newGeofence: GeofenceTarget | null = null;
   if (def.name === "location.geofence" && !existing?.geofence_json) {
+    if (!existing && (await countActiveGeofences(env.DB)) >= MAX_ACTIVE_GEOFENCES) {
+      throw new McpEventError(
+        -32602,
+        `Maximum of ${MAX_ACTIVE_GEOFENCES} active watched places reached`,
+      );
+    }
     newGeofence = await resolveNewGeofence(env, args);
   }
 

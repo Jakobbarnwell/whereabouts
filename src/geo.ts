@@ -9,7 +9,7 @@ import {
   insertPing,
   listActiveSubscriptions,
 } from "./db";
-import { formatLocalTime, isValidCoord, reverseGeocode } from "./geocode";
+import { formatLocalTime, isValidCoord, isValidTimeZone, reverseGeocode } from "./geocode";
 import {
   DEFAULT_DWELL_MIN,
   SETTLE_RADIUS_M,
@@ -19,7 +19,21 @@ import {
   type VisitEmittedTransition,
   type VisitInput,
 } from "./state-machines";
-import type { DomainEvent, Env, LocationSnapshot, NormalizedPing } from "./types";
+import type { DomainEvent, Env, LocationSnapshot, NormalizedPing, SharingMode } from "./types";
+
+const ALLOWED_MOTIONS = new Set([
+  "stationary",
+  "still",
+  "walking",
+  "on_foot",
+  "running",
+  "cycling",
+  "on_bicycle",
+  "driving",
+  "in_vehicle",
+  "moving",
+  "unknown",
+]);
 
 function asFiniteNumber(v: unknown): number | null {
   if (typeof v === "number" && Number.isFinite(v)) return v;
@@ -30,9 +44,16 @@ function asFiniteNumber(v: unknown): number | null {
   return null;
 }
 
-function asOptionalString(v: unknown): string | null {
-  if (typeof v === "string" && v.trim() !== "") return v.trim();
-  return null;
+function asMotion(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const normalized = v.trim().toLowerCase();
+  return ALLOWED_MOTIONS.has(normalized) ? normalized : null;
+}
+
+function asTimeZone(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const trimmed = v.trim();
+  return isValidTimeZone(trimmed) ? trimmed : null;
 }
 
 function parseTimestamp(v: unknown): string {
@@ -70,15 +91,10 @@ export function parsePingPayload(
           accuracyM: asFiniteNumber(getParam("accuracy")),
           speedMps: asFiniteNumber(getParam("speed")),
           batteryPct: asFiniteNumber(getParam("batt")),
-          motion: asOptionalString(getParam("activity")),
+          motion: asMotion(getParam("activity")),
           source: "traccar",
           recordedAt: parseTimestamp(getParam("timestamp")),
-          neighborhoodHint: asOptionalString(getParam("neighborhood")),
-          streetHint: asOptionalString(getParam("street") ?? getParam("address")),
-          cityHint: asOptionalString(getParam("city")),
-          countryHint: asOptionalString(getParam("country")),
-          countryCodeHint: asOptionalString(getParam("country_code")),
-          timezoneHint: asOptionalString(getParam("timezone")),
+          timezoneHint: asTimeZone(getParam("timezone")),
         },
       };
     }
@@ -106,14 +122,9 @@ export function parsePingPayload(
           speedMps: asFiniteNumber(coords.speed),
           batteryPct:
             battLevel == null ? null : battLevel <= 1 ? Math.round(battLevel * 100) : battLevel,
-          motion: asOptionalString(act.type),
+          motion: asMotion(act.type),
           source: "traccar",
           recordedAt: parseTimestamp(loc.timestamp),
-          neighborhoodHint: null,
-          streetHint: null,
-          cityHint: null,
-          countryHint: null,
-          countryCodeHint: null,
           timezoneHint: null,
         },
       };
@@ -136,14 +147,9 @@ export function parsePingPayload(
           accuracyM: asFiniteNumber(props.horizontal_accuracy),
           speedMps: asFiniteNumber(props.speed),
           batteryPct: battRaw == null ? null : battRaw <= 1 ? Math.round(battRaw * 100) : battRaw,
-          motion: asOptionalString(motionList[0]),
+          motion: asMotion(motionList[0]),
           source: "overland",
           recordedAt: parseTimestamp(props.timestamp),
-          neighborhoodHint: null,
-          streetHint: null,
-          cityHint: null,
-          countryHint: null,
-          countryCodeHint: null,
           timezoneHint: null,
         },
         responseBody: { result: "ok" },
@@ -172,11 +178,6 @@ export function parsePingPayload(
         motion,
         source: "owntracks",
         recordedAt: parseTimestamp(obj.tst),
-        neighborhoodHint: null,
-        streetHint: null,
-        cityHint: null,
-        countryHint: null,
-        countryCodeHint: null,
         timezoneHint: null,
       },
       responseBody: [],
@@ -193,15 +194,10 @@ export function parsePingPayload(
         accuracyM: asFiniteNumber(obj.accuracy ?? obj.accuracy_m),
         speedMps: asFiniteNumber(obj.speed ?? obj.speed_mps),
         batteryPct: asFiniteNumber(obj.battery ?? obj.battery_pct ?? obj.batt),
-        motion: asOptionalString(obj.motion ?? obj.activity),
-        source: asOptionalString(obj.source) ?? "shortcut",
+        motion: asMotion(obj.motion ?? obj.activity),
+        source: "shortcut",
         recordedAt: parseTimestamp(obj.timestamp ?? obj.recorded_at),
-        neighborhoodHint: asOptionalString(obj.neighborhood ?? obj.place),
-        streetHint: asOptionalString(obj.street ?? obj.address),
-        cityHint: asOptionalString(obj.city),
-        countryHint: asOptionalString(obj.country),
-        countryCodeHint: asOptionalString(obj.country_code),
-        timezoneHint: asOptionalString(obj.timezone),
+        timezoneHint: asTimeZone(obj.timezone),
       },
     };
   }
@@ -267,9 +263,10 @@ export async function ingestPing(
   env: Env,
   normalized: NormalizedPing,
   cfTimezone: string | null = null,
+  sharingMode: SharingMode = "normal",
 ): Promise<{ snapshot: LocationSnapshot; events: DomainEvent[]; staleIgnored: boolean }> {
 
-  const geo = await reverseGeocode(env, normalized, cfTimezone);
+  const geo = await reverseGeocode(env, normalized, cfTimezone, sharingMode);
   const [prevPing, subs] = await Promise.all([
     getLatestPing(env.DB),
     listActiveSubscriptions(env.DB),

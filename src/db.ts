@@ -129,6 +129,11 @@ const SCHEMA_STATEMENTS = [
     expires_at TEXT NOT NULL,
     created_at TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS rate_limits (
+    bucket TEXT PRIMARY KEY,
+    count INTEGER NOT NULL,
+    window_start_ms INTEGER NOT NULL
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_pings_recorded ON pings(recorded_at DESC, id DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_stops_arrived ON stops(arrived_at DESC)`,
   `CREATE TRIGGER IF NOT EXISTS trg_geofence_non_null_ins
@@ -445,6 +450,69 @@ export async function deleteBearerGeofence(db: D1Database, id: string): Promise<
   return (res.meta.changes ?? 0) === 1;
 }
 
+export async function countActiveGeofences(db: D1Database): Promise<number> {
+  const now = new Date().toISOString();
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS cnt FROM event_subscriptions
+       WHERE event_name = 'location.geofence'
+         AND (refresh_before IS NULL OR refresh_before > ?)`,
+    )
+    .bind(now)
+    .first<{ cnt: number }>();
+  return Number(row?.cnt ?? 0);
+}
+
+export async function checkRateLimit(
+  db: D1Database,
+  bucket: string,
+  limit: number,
+  windowSec: number,
+  nowMs = Date.now(),
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  await ensureSchema(db);
+  const windowMs = windowSec * 1000;
+  const row = await db
+    .prepare(
+      `INSERT INTO rate_limits (bucket, count, window_start_ms)
+       VALUES (?, 1, ?)
+       ON CONFLICT(bucket) DO UPDATE SET
+         count = CASE
+           WHEN excluded.window_start_ms - rate_limits.window_start_ms >= ? THEN 1
+           ELSE rate_limits.count + 1
+         END,
+         window_start_ms = CASE
+           WHEN excluded.window_start_ms - rate_limits.window_start_ms >= ? THEN excluded.window_start_ms
+           ELSE rate_limits.window_start_ms
+         END
+       RETURNING count, window_start_ms`,
+    )
+    .bind(bucket, nowMs, windowMs, windowMs)
+    .first<{ count: number; window_start_ms: number }>();
+  const count = Number(row?.count ?? 1);
+  const windowStartMs = Number(row?.window_start_ms ?? nowMs);
+  if (count > limit) {
+    const retryAfterSec = Math.max(1, Math.ceil((windowStartMs + windowMs - nowMs) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+export async function pruneExpiredData(db: D1Database, nowMs = Date.now()): Promise<void> {
+  const retentionCutoff = new Date(nowMs - 30 * 24 * 3600 * 1000).toISOString();
+  const nowIso = new Date(nowMs).toISOString();
+  const rateLimitCutoffMs = nowMs - 2 * 3600 * 1000;
+  await db.batch([
+    db.prepare(`DELETE FROM pings WHERE received_at < ?`).bind(retentionCutoff),
+    db.prepare(`DELETE FROM stops WHERE last_seen_at < ?`).bind(retentionCutoff),
+    db.prepare(`DELETE FROM geocode_cache WHERE updated_at < ?`).bind(retentionCutoff),
+    db.prepare(`DELETE FROM oauth_codes WHERE expires_at <= ?`).bind(nowIso),
+    db.prepare(`DELETE FROM oauth_tokens WHERE expires_at <= ?`).bind(nowIso),
+    db.prepare(`DELETE FROM verified_callbacks WHERE verified_until <= ?`).bind(nowIso),
+    db.prepare(`DELETE FROM rate_limits WHERE window_start_ms < ?`).bind(rateLimitCutoffMs),
+  ]);
+}
+
 export async function getLatestPing(db: D1Database): Promise<LocationSnapshot | null> {
   const row = await db
     .prepare(`SELECT * FROM pings ORDER BY recorded_at DESC, id DESC LIMIT 1`)
@@ -480,7 +548,11 @@ export async function insertPing(
     )
     .run();
   const cutoff = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
-  await db.prepare(`DELETE FROM pings WHERE received_at < ?`).bind(cutoff).run();
+  await db.batch([
+    db.prepare(`DELETE FROM pings WHERE received_at < ?`).bind(cutoff),
+    db.prepare(`DELETE FROM stops WHERE last_seen_at < ?`).bind(cutoff),
+    db.prepare(`DELETE FROM geocode_cache WHERE updated_at < ?`).bind(cutoff),
+  ]);
   return { ...ping, id: Number(res.meta.last_row_id) };
 }
 

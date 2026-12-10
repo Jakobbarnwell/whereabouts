@@ -3,21 +3,30 @@ import {
   sha256Base64Url,
   sha256Hex,
   timingSafeEqualStr,
-  verifySessionToken,
 } from "./crypto";
 import {
+  checkRateLimit,
   consumeOAuthCode,
   getConfig,
   storeOAuthToken,
   validateOAuthToken,
   verifyPassphrase,
 } from "./db";
+import { sanitizePlaceField } from "./geocode";
 import { renderOAuthConsentPage } from "./ui";
 import type { Env } from "./types";
 
 const ACCESS_TOKEN_TTL_SEC = 60 * 60 * 24 * 30;
 const REFRESH_TOKEN_TTL_SEC = 60 * 60 * 24 * 180;
 const AUTH_CODE_TTL_SEC = 60 * 5;
+const OAUTH_REGISTER_LIMIT = 20;
+const OAUTH_REGISTER_WINDOW_SEC = 3600;
+const OAUTH_APPROVE_LIMIT = 10;
+const OAUTH_APPROVE_WINDOW_SEC = 15 * 60;
+
+function clientIp(request: Request): string {
+  return request.headers.get("CF-Connecting-IP")?.trim() || "unknown";
+}
 
 function noStoreJson(data: unknown, status = 200): Response {
   return Response.json(data, {
@@ -26,7 +35,11 @@ function noStoreJson(data: unknown, status = 200): Response {
   });
 }
 
-function noStoreHtml(body: string, status = 200): Response {
+function noStoreHtml(
+  body: string,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(body, {
     status,
     headers: {
@@ -35,6 +48,7 @@ function noStoreHtml(body: string, status = 200): Response {
       "X-Frame-Options": "DENY",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
+      ...extraHeaders,
     },
   });
 }
@@ -90,6 +104,18 @@ export async function handleOAuthRegister(request: Request, env: Env): Promise<R
   if (!config) {
     return noStoreJson({ error: "server_not_initialized" }, 503);
   }
+  const rl = await checkRateLimit(
+    env.DB,
+    `oauth_register:${clientIp(request)}`,
+    OAUTH_REGISTER_LIMIT,
+    OAUTH_REGISTER_WINDOW_SEC,
+  );
+  if (!rl.allowed) {
+    return Response.json(
+      { error: "rate_limited" },
+      { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(rl.retryAfterSec) } },
+    );
+  }
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -99,7 +125,7 @@ export async function handleOAuthRegister(request: Request, env: Env): Promise<R
   const redirectUris = Array.isArray(body.redirect_uris)
     ? body.redirect_uris.filter((u): u is string => typeof u === "string")
     : [];
-  if (redirectUris.length === 0) {
+  if (redirectUris.length === 0 || redirectUris.length > 10) {
     return noStoreJson({ error: "invalid_redirect_uri" }, 400);
   }
   for (const uri of redirectUris) {
@@ -118,8 +144,7 @@ export async function handleOAuthRegister(request: Request, env: Env): Promise<R
   }
 
   const clientId = `cli_${randomToken(12)}`;
-  const clientName =
-    typeof body.client_name === "string" ? body.client_name.slice(0, 120) : "MCP Client";
+  const clientName = sanitizePlaceField(body.client_name, 80) ?? "MCP Client";
   const now = new Date().toISOString();
 
   await env.DB.prepare(
@@ -146,7 +171,14 @@ async function resolveOAuthClient(
   db: D1Database,
   clientId: string,
   redirectUri: string,
-): Promise<{ clientId: string; clientName: string } | null> {
+): Promise<{ clientId: string; clientName: string; redirectHost: string } | null> {
+  let redirUrl: URL;
+  try {
+    redirUrl = new URL(redirectUri);
+  } catch {
+    return null;
+  }
+
   const row = await db
     .prepare(`SELECT client_id, client_name, redirect_uris_json FROM oauth_clients WHERE client_id = ?`)
     .bind(clientId)
@@ -155,14 +187,17 @@ async function resolveOAuthClient(
   if (row) {
     const allowed = JSON.parse(row.redirect_uris_json) as string[];
     if (!allowed.includes(redirectUri)) return null;
-    return { clientId: row.client_id, clientName: row.client_name };
+    return { clientId: row.client_id, clientName: row.client_name, redirectHost: redirUrl.host };
   }
 
   try {
     const cidUrl = new URL(clientId);
-    const redirUrl = new URL(redirectUri);
-    if (cidUrl.protocol === "https:" && redirUrl.protocol === "https:") {
-      return { clientId, clientName: cidUrl.hostname };
+    if (
+      cidUrl.protocol === "https:" &&
+      redirUrl.protocol === "https:" &&
+      cidUrl.origin === redirUrl.origin
+    ) {
+      return { clientId, clientName: cidUrl.hostname, redirectHost: redirUrl.host };
     }
   } catch {
     return null;
@@ -209,11 +244,6 @@ export async function handleOAuthAuthorize(request: Request, env: Env, url: URL)
     return new Response("Unknown OAuth client or mismatched redirect_uri.", { status: 400 });
   }
 
-  const hasSession = await verifySessionToken(
-    config.sessionSecret,
-    getCookie(request, "whereabouts_session"),
-  );
-
   if (isPost) {
     const decision = String(form?.get("decision") ?? "approve");
     if (decision === "deny") {
@@ -223,25 +253,47 @@ export async function handleOAuthAuthorize(request: Request, env: Env, url: URL)
       return Response.redirect(denyUrl.toString(), 302);
     }
 
-    if (!hasSession) {
-      const passphrase = String(form?.get("passphrase") ?? "");
-      const ok = await verifyPassphrase(config, passphrase);
-      if (!ok) {
-        return noStoreHtml(
-          renderOAuthConsentPage({
-            clientName: client.clientName,
-            clientId,
-            redirectUri,
-            state,
-            codeChallenge,
-            codeChallengeMethod,
-            scope,
-            hasSession: false,
-            error: "Incorrect passphrase.",
-          }),
-          401,
-        );
-      }
+    const rl = await checkRateLimit(
+      env.DB,
+      `login:${clientIp(request)}`,
+      OAUTH_APPROVE_LIMIT,
+      OAUTH_APPROVE_WINDOW_SEC,
+    );
+    if (!rl.allowed) {
+      return noStoreHtml(
+        renderOAuthConsentPage({
+          clientName: client.clientName,
+          redirectHost: client.redirectHost,
+          clientId,
+          redirectUri,
+          state,
+          codeChallenge,
+          codeChallengeMethod,
+          scope,
+          error: "Too many attempts. Please wait a few minutes and try again.",
+        }),
+        429,
+        { "Retry-After": String(rl.retryAfterSec) },
+      );
+    }
+
+    const passphrase = String(form?.get("passphrase") ?? "");
+    const ok = await verifyPassphrase(config, passphrase);
+    if (!ok) {
+      return noStoreHtml(
+        renderOAuthConsentPage({
+          clientName: client.clientName,
+          redirectHost: client.redirectHost,
+          clientId,
+          redirectUri,
+          state,
+          codeChallenge,
+          codeChallengeMethod,
+          scope,
+          error: "Incorrect passphrase.",
+        }),
+        401,
+      );
     }
 
     const code = randomToken(24);
@@ -263,13 +315,13 @@ export async function handleOAuthAuthorize(request: Request, env: Env, url: URL)
   return noStoreHtml(
     renderOAuthConsentPage({
       clientName: client.clientName,
+      redirectHost: client.redirectHost,
       clientId,
       redirectUri,
       state,
       codeChallenge,
       codeChallengeMethod,
       scope,
-      hasSession,
     }),
   );
 }

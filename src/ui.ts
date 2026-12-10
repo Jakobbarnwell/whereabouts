@@ -316,7 +316,7 @@ export function renderClaimPage(error?: string): string {
     <div class="brand">${PIN_MARK}<h1>Whereabouts</h1></div>
     <div class="card">
       <h2>Set a passphrase</h2>
-      <p>Runs on your own Cloudflare Free account. Raw pings auto-delete after 30 days.</p>
+      <p>Runs on your own Cloudflare Free account. Location history auto-deletes after 30 days.</p>
       ${error ? `<div class="error">${esc(error)}</div>` : ""}
       <form method="POST" action="/claim">
         <label for="passphrase">Passphrase (8+ characters)</label>
@@ -350,13 +350,13 @@ export function renderLoginPage(error?: string): string {
 
 export function renderOAuthConsentPage(opts: {
   clientName: string;
+  redirectHost: string;
   clientId: string;
   redirectUri: string;
   state: string;
   codeChallenge: string;
   codeChallengeMethod: string;
   scope: string;
-  hasSession: boolean;
   error?: string;
 }): string {
   return layout(
@@ -366,6 +366,7 @@ export function renderOAuthConsentPage(opts: {
     <div class="card">
       <h2>Connect ${esc(opts.clientName)}</h2>
       <p>Allow access to your semantic whereabouts, visit and geofence event subscriptions, and (when a push webhook is enabled) place reminder tools.</p>
+      <p class="meta">Redirects to <strong>${esc(opts.redirectHost)}</strong></p>
       ${opts.error ? `<div class="error">${esc(opts.error)}</div>` : ""}
       <form method="POST" action="/oauth/authorize">
         <input type="hidden" name="client_id" value="${esc(opts.clientId)}">
@@ -375,12 +376,8 @@ export function renderOAuthConsentPage(opts: {
         <input type="hidden" name="code_challenge" value="${esc(opts.codeChallenge)}">
         <input type="hidden" name="code_challenge_method" value="${esc(opts.codeChallengeMethod)}">
         <input type="hidden" name="scope" value="${esc(opts.scope)}">
-        ${
-          opts.hasSession
-            ? ""
-            : `<label for="passphrase">Your passphrase</label>
-               <input id="passphrase" name="passphrase" type="password" required autocomplete="current-password" autofocus>`
-        }
+        <label for="passphrase">Your passphrase</label>
+        <input id="passphrase" name="passphrase" type="password" required autocomplete="current-password" autofocus>
         <div class="actions">
           <button class="btn primary" type="submit" name="decision" value="approve">Approve</button>
           <button class="btn" type="submit" name="decision" value="deny">Cancel</button>
@@ -483,7 +480,7 @@ export function renderSetupPage(opts: {
 
   const mcpOAuthUrl = `${opts.origin}/mcp`;
   const mcpSecretUrl = `${opts.origin}/mcp/${opts.mcpToken}`;
-  const traccarManualUrl = `${opts.origin}/ping?token=${opts.pingToken}`;
+  const traccarServerUrl = `${opts.origin}/ping`;
 
   const hasPhone = opts.phonePaired;
   const hasDot = opts.lastMcpSeenAt != null;
@@ -609,9 +606,15 @@ export function renderSetupPage(opts: {
               <li>Open Traccar Client, tap the <strong>QR icon</strong>, and scan this code.</li>
               <li>Turn <strong>Service status</strong> on and allow background location.</li>
             </ol>
+            <label style="margin-top:8px">Server URL (manual setup)</label>
             <div class="copy-box">
-              <code id="traccar-url">${esc(traccarManualUrl)}</code>
+              <code id="traccar-url">${esc(traccarServerUrl)}</code>
               <button class="btn" type="button" onclick="copyText('traccar-url', this)">Copy URL</button>
+            </div>
+            <label style="margin-top:8px">Device identifier</label>
+            <div class="copy-box">
+              <code id="traccar-id">${esc(opts.pingToken)}</code>
+              <button class="btn" type="button" onclick="copyText('traccar-id', this)">Copy ID</button>
             </div>
             <div class="actions">
               <button class="btn" type="button" id="test-ping-btn" onclick="sendBrowserPing()">Send browser location</button>
@@ -641,7 +644,7 @@ export function renderSetupPage(opts: {
         <details>
           <summary>Manual HTTP settings (iOS Shortcuts, Tasker, MacroDroid)</summary>
           <p style="margin-top:10px">POST JSON to <code>${esc(opts.origin)}/ping</code> with header <code>Authorization: Bearer ${esc(opts.pingToken)}</code>:</p>
-          <pre>{"lat": 48.8566, "lon": 2.3522, "city": "Paris", "country": "France"}</pre>
+          <pre>{"lat": 48.8566, "lon": 2.3522}</pre>
         </details>
       </div>
 

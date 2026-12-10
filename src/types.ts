@@ -74,6 +74,8 @@ export interface AppConfig {
   createdAt: string;
 }
 
+export type PingSource = "traccar" | "owntracks" | "overland" | "shortcut" | "browser";
+
 export interface NormalizedPing {
   lat: number;
   lon: number;
@@ -81,13 +83,8 @@ export interface NormalizedPing {
   speedMps: number | null;
   batteryPct: number | null;
   motion: string | null;
-  source: string;
+  source: PingSource;
   recordedAt: string;
-  neighborhoodHint: string | null;
-  streetHint: string | null;
-  cityHint: string | null;
-  countryHint: string | null;
-  countryCodeHint: string | null;
   timezoneHint: string | null;
 }
 
