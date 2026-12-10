@@ -8,7 +8,7 @@ import {
 } from "./crypto";
 import {
   getConfig,
-  getLatestPing,
+  getCurrentLocation,
   listActiveSubscriptions,
   markOnboardingCompleted,
 } from "./db";
@@ -389,7 +389,7 @@ async function resolveNewGeofence(
   }
   const radiusM =
     typeof args.radius_m === "number" ? args.radius_m : DEFAULT_GEOFENCE_RADIUS_M;
-  const latest = await getLatestPing(env.DB);
+  const latest = await getCurrentLocation(env.DB);
   const isInside =
     latest != null && haversineMeters(latest.lat, latest.lon, resolved.lat, resolved.lon) <= radiusM;
   return {

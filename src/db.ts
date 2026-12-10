@@ -13,7 +13,6 @@ import type {
   GeofenceTarget,
   LocationSnapshot,
   SharingMode,
-  StopRecord,
   VisitState,
 } from "./types";
 
@@ -36,14 +35,15 @@ const SCHEMA_STATEMENTS = [
     ping_token TEXT NOT NULL,
     mcp_token TEXT NOT NULL,
     sharing_mode TEXT NOT NULL DEFAULT 'normal',
+    phone_paired_at TEXT,
     last_mcp_seen_at TEXT,
     onboarding_completed_at TEXT,
     push_webhook_url TEXT,
     push_webhook_key TEXT,
     created_at TEXT NOT NULL
   )`,
-  `CREATE TABLE IF NOT EXISTS pings (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+  `CREATE TABLE IF NOT EXISTS current_location (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
     lat REAL NOT NULL,
     lon REAL NOT NULL,
     accuracy_m REAL,
@@ -51,6 +51,7 @@ const SCHEMA_STATEMENTS = [
     battery_pct REAL,
     motion TEXT,
     source TEXT NOT NULL,
+    geocode_key TEXT,
     neighborhood TEXT,
     street TEXT,
     city TEXT,
@@ -60,29 +61,10 @@ const SCHEMA_STATEMENTS = [
     recorded_at TEXT NOT NULL,
     received_at TEXT NOT NULL
   )`,
-  `CREATE TABLE IF NOT EXISTS stops (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    lat REAL NOT NULL,
-    lon REAL NOT NULL,
-    neighborhood TEXT,
-    street TEXT,
-    city TEXT,
-    country TEXT,
-    country_code TEXT,
-    timezone TEXT,
-    arrived_at TEXT NOT NULL,
-    last_seen_at TEXT NOT NULL,
-    ping_count INTEGER NOT NULL DEFAULT 1
-  )`,
   `CREATE TABLE IF NOT EXISTS visit_state (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     state_json TEXT NOT NULL,
     state_version INTEGER NOT NULL DEFAULT 0,
-    updated_at TEXT NOT NULL
-  )`,
-  `CREATE TABLE IF NOT EXISTS geocode_cache (
-    cache_key TEXT PRIMARY KEY,
-    payload_json TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS event_subscriptions (
@@ -134,8 +116,6 @@ const SCHEMA_STATEMENTS = [
     count INTEGER NOT NULL,
     window_start_ms INTEGER NOT NULL
   )`,
-  `CREATE INDEX IF NOT EXISTS idx_pings_recorded ON pings(recorded_at DESC, id DESC)`,
-  `CREATE INDEX IF NOT EXISTS idx_stops_arrived ON stops(arrived_at DESC)`,
   `CREATE TRIGGER IF NOT EXISTS trg_geofence_non_null_ins
    BEFORE INSERT ON event_subscriptions
    WHEN NEW.event_name = 'location.geofence' AND NEW.geofence_json IS NULL
@@ -150,56 +130,9 @@ const SCHEMA_STATEMENTS = [
    END`,
 ];
 
-async function getTableColumns(db: D1Database, table: "app_config" | "event_subscriptions"): Promise<Set<string>> {
-  const { results } = await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
-  return new Set(results.map((r) => String(r.name)));
-}
-
 export async function ensureSchema(db: D1Database): Promise<void> {
   if (schemaInitialized) return;
   await db.batch(SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)));
-
-  const [configCols, subCols] = await Promise.all([
-    getTableColumns(db, "app_config"),
-    getTableColumns(db, "event_subscriptions"),
-  ]);
-  const migrations: D1PreparedStatement[] = [];
-  if (!configCols.has("onboarding_completed_at")) {
-    migrations.push(db.prepare(`ALTER TABLE app_config ADD COLUMN onboarding_completed_at TEXT`));
-  }
-  if (!configCols.has("push_webhook_url")) {
-    migrations.push(db.prepare(`ALTER TABLE app_config ADD COLUMN push_webhook_url TEXT`));
-  }
-  if (!configCols.has("push_webhook_key")) {
-    migrations.push(db.prepare(`ALTER TABLE app_config ADD COLUMN push_webhook_key TEXT`));
-  }
-  if (!subCols.has("delivery_mode")) {
-    migrations.push(
-      db.prepare(`ALTER TABLE event_subscriptions ADD COLUMN delivery_mode TEXT NOT NULL DEFAULT 'mcp_webhook'`),
-    );
-  }
-  for (const stmt of migrations) {
-    try {
-      await stmt.run();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (!/duplicate column name/i.test(msg)) {
-        throw err;
-      }
-    }
-  }
-
-  await db
-    .prepare(`DELETE FROM event_subscriptions WHERE event_name = 'location.geofence' AND geofence_json IS NULL`)
-    .run();
-  await db
-    .prepare(
-      `UPDATE app_config
-       SET onboarding_completed_at = COALESCE(onboarding_completed_at, ?)
-       WHERE id = 1 AND last_mcp_seen_at IS NOT NULL AND EXISTS (SELECT 1 FROM event_subscriptions LIMIT 1)`,
-    )
-    .bind(new Date().toISOString())
-    .run();
   schemaInitialized = true;
 }
 
@@ -210,7 +143,7 @@ export async function getConfig(
   await ensureSchema(db);
   const row = await db
     .prepare(
-      `SELECT password_hash, password_salt, session_secret, ping_token, mcp_token, sharing_mode, last_mcp_seen_at, onboarding_completed_at, push_webhook_url, push_webhook_key, created_at
+      `SELECT password_hash, password_salt, session_secret, ping_token, mcp_token, sharing_mode, phone_paired_at, last_mcp_seen_at, onboarding_completed_at, push_webhook_url, push_webhook_key, created_at
        FROM app_config WHERE id = 1`,
     )
     .first<Record<string, string | null>>();
@@ -235,6 +168,7 @@ export async function getConfig(
     pingToken: row.ping_token!,
     mcpToken: row.mcp_token!,
     sharingMode: row.sharing_mode as SharingMode,
+    phonePairedAt: row.phone_paired_at ?? null,
     lastMcpSeenAt: row.last_mcp_seen_at ?? null,
     onboardingCompletedAt: row.onboarding_completed_at ?? null,
     pushWebhookUrl,
@@ -254,8 +188,8 @@ export async function claimInstance(db: D1Database, passphrase: string): Promise
 
   const res = await db
     .prepare(
-      `INSERT OR IGNORE INTO app_config (id, password_hash, password_salt, session_secret, ping_token, mcp_token, sharing_mode, last_mcp_seen_at, onboarding_completed_at, push_webhook_url, push_webhook_key, created_at)
-       VALUES (1, ?, ?, ?, ?, ?, 'normal', NULL, NULL, NULL, NULL, ?)`,
+      `INSERT OR IGNORE INTO app_config (id, password_hash, password_salt, session_secret, ping_token, mcp_token, sharing_mode, phone_paired_at, last_mcp_seen_at, onboarding_completed_at, push_webhook_url, push_webhook_key, created_at)
+       VALUES (1, ?, ?, ?, ?, ?, 'normal', NULL, NULL, NULL, NULL, NULL, ?)`,
     )
     .bind(passwordHash, salt, sessionSecret, pingToken, mcpToken, createdAt)
     .run();
@@ -271,6 +205,7 @@ export async function claimInstance(db: D1Database, passphrase: string): Promise
     pingToken,
     mcpToken,
     sharingMode: "normal",
+    phonePairedAt: null,
     lastMcpSeenAt: null,
     onboardingCompletedAt: null,
     pushWebhookUrl: null,
@@ -286,6 +221,13 @@ export async function verifyPassphrase(config: AppConfig, passphrase: string): P
 
 export async function setSharingMode(db: D1Database, mode: SharingMode): Promise<void> {
   await db.prepare(`UPDATE app_config SET sharing_mode = ? WHERE id = 1`).bind(mode).run();
+}
+
+export async function markPhonePaired(db: D1Database, atIso = new Date().toISOString()): Promise<void> {
+  await db
+    .prepare(`UPDATE app_config SET phone_paired_at = COALESCE(phone_paired_at, ?) WHERE id = 1`)
+    .bind(atIso)
+    .run();
 }
 
 export async function touchMcpSeen(db: D1Database): Promise<void> {
@@ -452,8 +394,6 @@ export async function deleteBearerGeofence(db: D1Database, id: string): Promise<
 
 export const LOGIN_RATE_LIMIT = 10;
 export const LOGIN_WINDOW_SEC = 15 * 60;
-export const RETENTION_DAYS = 30;
-const RETENTION_MS = RETENTION_DAYS * 24 * 3600 * 1000;
 
 export function getClientIp(request: Request): string {
   return request.headers.get("CF-Connecting-IP")?.trim() || "unknown";
@@ -517,31 +457,10 @@ export async function checkRateLimit(
   return { allowed: true, retryAfterSec: 0 };
 }
 
-function locationHistoryPruneStatements(
-  db: D1Database,
-  retentionCutoff: string,
-  nowIso: string,
-): D1PreparedStatement[] {
-  return [
-    db.prepare(`DELETE FROM pings WHERE received_at < ?`).bind(retentionCutoff),
-    db.prepare(`DELETE FROM stops WHERE last_seen_at < ?`).bind(retentionCutoff),
-    db.prepare(`DELETE FROM geocode_cache WHERE updated_at < ?`).bind(retentionCutoff),
-    db
-      .prepare(
-        `UPDATE visit_state
-         SET state_json = '{"status":"unknown"}', state_version = state_version + 1, updated_at = ?
-         WHERE id = 1 AND updated_at < ? AND state_json != '{"status":"unknown"}'`,
-      )
-      .bind(nowIso, retentionCutoff),
-  ];
-}
-
 export async function pruneExpiredData(db: D1Database, nowMs = Date.now()): Promise<void> {
-  const retentionCutoff = new Date(nowMs - RETENTION_MS).toISOString();
   const nowIso = new Date(nowMs).toISOString();
   const rateLimitCutoffMs = nowMs - 2 * 3600 * 1000;
   await db.batch([
-    ...locationHistoryPruneStatements(db, retentionCutoff, nowIso),
     db.prepare(`DELETE FROM oauth_codes WHERE expires_at <= ?`).bind(nowIso),
     db.prepare(`DELETE FROM oauth_tokens WHERE expires_at <= ?`).bind(nowIso),
     db.prepare(`DELETE FROM verified_callbacks WHERE verified_until <= ?`).bind(nowIso),
@@ -549,49 +468,64 @@ export async function pruneExpiredData(db: D1Database, nowMs = Date.now()): Prom
   ]);
 }
 
-export async function getLatestPing(db: D1Database): Promise<LocationSnapshot | null> {
+export async function getCurrentLocation(db: D1Database): Promise<LocationSnapshot | null> {
   const row = await db
-    .prepare(`SELECT * FROM pings ORDER BY recorded_at DESC, id DESC LIMIT 1`)
+    .prepare(`SELECT * FROM current_location WHERE id = 1`)
     .first<Record<string, unknown>>();
-  return row ? mapPingRow(row) : null;
+  return row ? mapLocationRow(row) : null;
 }
 
-export async function insertPing(
+export async function saveCurrentLocation(
   db: D1Database,
-  ping: Omit<LocationSnapshot, "id">,
-): Promise<LocationSnapshot> {
+  loc: LocationSnapshot,
+): Promise<{ updated: boolean }> {
   const res = await db
     .prepare(
-      `INSERT INTO pings (lat, lon, accuracy_m, speed_mps, battery_pct, motion, source, neighborhood, street, city, country, country_code, timezone, recorded_at, received_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO current_location (id, lat, lon, accuracy_m, speed_mps, battery_pct, motion, source, geocode_key, neighborhood, street, city, country, country_code, timezone, recorded_at, received_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         lat = excluded.lat,
+         lon = excluded.lon,
+         accuracy_m = excluded.accuracy_m,
+         speed_mps = excluded.speed_mps,
+         battery_pct = excluded.battery_pct,
+         motion = excluded.motion,
+         source = excluded.source,
+         geocode_key = excluded.geocode_key,
+         neighborhood = excluded.neighborhood,
+         street = excluded.street,
+         city = excluded.city,
+         country = excluded.country,
+         country_code = excluded.country_code,
+         timezone = excluded.timezone,
+         recorded_at = excluded.recorded_at,
+         received_at = excluded.received_at
+       WHERE excluded.recorded_at >= current_location.recorded_at`,
     )
     .bind(
-      ping.lat,
-      ping.lon,
-      ping.accuracyM,
-      ping.speedMps,
-      ping.batteryPct,
-      ping.motion,
-      ping.source,
-      ping.neighborhood,
-      ping.street,
-      ping.city,
-      ping.country,
-      ping.countryCode,
-      ping.timezone,
-      ping.recordedAt,
-      ping.receivedAt,
+      loc.lat,
+      loc.lon,
+      loc.accuracyM,
+      loc.speedMps,
+      loc.batteryPct,
+      loc.motion,
+      loc.source,
+      loc.geocodeKey,
+      loc.neighborhood,
+      loc.street,
+      loc.city,
+      loc.country,
+      loc.countryCode,
+      loc.timezone,
+      loc.recordedAt,
+      loc.receivedAt,
     )
     .run();
-  const nowMs = Date.now();
-  const cutoff = new Date(nowMs - RETENTION_MS).toISOString();
-  await db.batch(locationHistoryPruneStatements(db, cutoff, new Date(nowMs).toISOString()));
-  return { ...ping, id: Number(res.meta.last_row_id) };
+  return { updated: (res.meta.changes ?? 0) > 0 };
 }
 
-function mapPingRow(row: Record<string, unknown>): LocationSnapshot {
+function mapLocationRow(row: Record<string, unknown>): LocationSnapshot {
   return {
-    id: Number(row.id),
     lat: Number(row.lat),
     lon: Number(row.lon),
     accuracyM: row.accuracy_m == null ? null : Number(row.accuracy_m),
@@ -599,6 +533,7 @@ function mapPingRow(row: Record<string, unknown>): LocationSnapshot {
     batteryPct: row.battery_pct == null ? null : Number(row.battery_pct),
     motion: row.motion == null ? null : String(row.motion),
     source: String(row.source),
+    geocodeKey: row.geocode_key == null ? null : String(row.geocode_key),
     neighborhood: row.neighborhood == null ? null : String(row.neighborhood),
     street: row.street == null ? null : String(row.street),
     city: row.city == null ? null : String(row.city),
@@ -607,87 +542,6 @@ function mapPingRow(row: Record<string, unknown>): LocationSnapshot {
     timezone: row.timezone == null ? null : String(row.timezone),
     recordedAt: String(row.recorded_at),
     receivedAt: String(row.received_at),
-  };
-}
-
-export async function getLatestStop(db: D1Database): Promise<StopRecord | null> {
-  const row = await db
-    .prepare(`SELECT * FROM stops ORDER BY last_seen_at DESC, id DESC LIMIT 1`)
-    .first<Record<string, unknown>>();
-  return row ? mapStopRow(row) : null;
-}
-
-export async function hasPhonePing(db: D1Database): Promise<boolean> {
-  const row = await db
-    .prepare(`SELECT 1 AS ok FROM pings WHERE source != 'browser' LIMIT 1`)
-    .first<{ ok: number }>();
-  return row != null;
-}
-
-export async function getCountryDayCounts(
-  db: D1Database,
-  days: number,
-): Promise<Record<string, number>> {
-  const nowMs = Date.now();
-  const sinceMs = nowMs - days * 24 * 3600 * 1000;
-  const since = new Date(sinceMs).toISOString();
-  const { results } = await db
-    .prepare(
-      `SELECT country, arrived_at, last_seen_at
-       FROM stops
-       WHERE last_seen_at >= ? AND country IS NOT NULL`,
-    )
-    .bind(since)
-    .all<{ country: string; arrived_at: string; last_seen_at: string }>();
-
-  const dayMs = 24 * 3600 * 1000;
-  const perCountry = new Map<string, Set<string>>();
-  for (const r of results) {
-    const startMs = Math.max(sinceMs, Date.parse(r.arrived_at));
-    const endMs = Math.min(nowMs, Date.parse(r.last_seen_at));
-    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) continue;
-    let bucket = perCountry.get(r.country);
-    if (!bucket) {
-      bucket = new Set<string>();
-      perCountry.set(r.country, bucket);
-    }
-    const firstDayUtc = Math.floor(startMs / dayMs) * dayMs;
-    const lastDayUtc = Math.floor(endMs / dayMs) * dayMs;
-    for (let cursor = firstDayUtc; cursor <= lastDayUtc; cursor += dayMs) {
-      bucket.add(new Date(cursor).toISOString().slice(0, 10));
-    }
-  }
-
-  const out: Record<string, number> = {};
-  for (const [country, dateSet] of perCountry.entries()) {
-    out[country] = dateSet.size;
-  }
-  return out;
-}
-
-export async function listStops(db: D1Database, days: number, limit = 50): Promise<StopRecord[]> {
-  const since = new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
-  const { results } = await db
-    .prepare(`SELECT * FROM stops WHERE last_seen_at >= ? ORDER BY arrived_at DESC LIMIT ?`)
-    .bind(since, limit)
-    .all<Record<string, unknown>>();
-  return results.map(mapStopRow);
-}
-
-function mapStopRow(row: Record<string, unknown>): StopRecord {
-  return {
-    id: Number(row.id),
-    lat: Number(row.lat),
-    lon: Number(row.lon),
-    neighborhood: row.neighborhood == null ? null : String(row.neighborhood),
-    street: row.street == null ? null : String(row.street),
-    city: row.city == null ? null : String(row.city),
-    country: row.country == null ? null : String(row.country),
-    countryCode: row.country_code == null ? null : String(row.country_code),
-    timezone: row.timezone == null ? null : String(row.timezone),
-    arrivedAt: String(row.arrived_at),
-    lastSeenAt: String(row.last_seen_at),
-    pingCount: Number(row.ping_count),
   };
 }
 
@@ -869,23 +723,4 @@ export async function validateOAuthToken(
     return null;
   }
   return { clientId: row.client_id, scope: row.scope };
-}
-
-export async function getCachedGeocode<T>(db: D1Database, cacheKey: string): Promise<T | null> {
-  const row = await db
-    .prepare(`SELECT payload_json FROM geocode_cache WHERE cache_key = ?`)
-    .bind(cacheKey)
-    .first<{ payload_json: string }>();
-  return row ? (JSON.parse(row.payload_json) as T) : null;
-}
-
-export async function setCachedGeocode(
-  db: D1Database,
-  cacheKey: string,
-  payload: unknown,
-): Promise<void> {
-  await db
-    .prepare(`INSERT OR REPLACE INTO geocode_cache (cache_key, payload_json, updated_at) VALUES (?, ?, ?)`)
-    .bind(cacheKey, JSON.stringify(payload), new Date().toISOString())
-    .run();
 }

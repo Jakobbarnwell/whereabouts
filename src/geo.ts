@@ -1,14 +1,13 @@
 import { randomToken } from "./crypto";
 import {
-  RETENTION_DAYS,
   commitGeofenceState,
   commitVisitState,
-  getLatestPing,
-  getLatestStop,
+  getCurrentLocation,
   getSubscriptionById,
   getVisitState,
-  insertPing,
   listActiveSubscriptions,
+  markPhonePaired,
+  saveCurrentLocation,
 } from "./db";
 import {
   formatLocalTime,
@@ -19,7 +18,6 @@ import {
 } from "./geocode";
 import {
   DEFAULT_DWELL_MIN,
-  SETTLE_RADIUS_M,
   haversineMeters,
   transitionGeofence,
   transitionVisit,
@@ -272,18 +270,54 @@ export async function ingestPing(
   cfTimezone: string | null = null,
   sharingMode: SharingMode = "normal",
 ): Promise<{ snapshot: LocationSnapshot; events: DomainEvent[]; staleIgnored: boolean }> {
+  const nowIso = new Date().toISOString();
+  if (normalized.source !== "browser") {
+    await markPhonePaired(env.DB, nowIso);
+  }
 
-  const geo = await reverseGeocode(env, normalized, cfTimezone, sharingMode);
-  const [prevPing, subs] = await Promise.all([
-    getLatestPing(env.DB),
+  if (sharingMode === "paused") {
+    const emptySnapshot: LocationSnapshot = {
+      lat: normalized.lat,
+      lon: normalized.lon,
+      accuracyM: normalized.accuracyM,
+      speedMps: normalized.speedMps,
+      batteryPct: normalized.batteryPct,
+      motion: normalized.motion,
+      source: normalized.source,
+      geocodeKey: null,
+      neighborhood: null,
+      street: null,
+      city: null,
+      country: null,
+      countryCode: null,
+      timezone: null,
+      recordedAt: normalized.recordedAt,
+      receivedAt: nowIso,
+    };
+    return { snapshot: emptySnapshot, events: [], staleIgnored: false };
+  }
+
+  const [prevLocation, subs] = await Promise.all([
+    getCurrentLocation(env.DB),
     listActiveSubscriptions(env.DB),
   ]);
 
-  const isOutOfOrder =
-    prevPing != null && Date.parse(normalized.recordedAt) < Date.parse(prevPing.recordedAt);
-  const nowIso = new Date().toISOString();
+  if (
+    prevLocation != null &&
+    Date.parse(normalized.recordedAt) < Date.parse(prevLocation.recordedAt)
+  ) {
+    return { snapshot: prevLocation, events: [], staleIgnored: true };
+  }
 
-  const snapshot = await insertPing(env.DB, {
+  const { geo, geocodeKey } = await reverseGeocode(
+    env,
+    normalized,
+    cfTimezone,
+    sharingMode,
+    prevLocation,
+  );
+
+  const snapshot: LocationSnapshot = {
     lat: normalized.lat,
     lon: normalized.lon,
     accuracyM: normalized.accuracyM,
@@ -291,6 +325,7 @@ export async function ingestPing(
     batteryPct: normalized.batteryPct,
     motion: normalized.motion,
     source: normalized.source,
+    geocodeKey,
     neighborhood: geo.neighborhood,
     street: geo.street,
     city: geo.city,
@@ -299,69 +334,12 @@ export async function ingestPing(
     timezone: geo.timezone,
     recordedAt: normalized.recordedAt,
     receivedAt: nowIso,
-  });
+  };
 
-  if (isOutOfOrder) {
-    return { snapshot, events: [], staleIgnored: true };
-  }
-
-  const latestStop = await getLatestStop(env.DB);
-  const retentionCutoffMs = Date.now() - RETENTION_DAYS * 24 * 3600 * 1000;
-  const stopWithinRetention =
-    latestStop != null && Date.parse(latestStop.arrivedAt) >= retentionCutoffMs;
-  const countryChangedOnStop =
-    Boolean(latestStop?.country && snapshot.country) &&
-    latestStop!.country!.toLowerCase() !== snapshot.country!.toLowerCase();
-  const sameStop =
-    latestStop != null &&
-    stopWithinRetention &&
-    !countryChangedOnStop &&
-    haversineMeters(latestStop.lat, latestStop.lon, snapshot.lat, snapshot.lon) <= SETTLE_RADIUS_M;
-
-  let stopUpdated = false;
-  if (sameStop && latestStop) {
-    const keepPrecise = sharingMode === "normal";
-    const updRes = await env.DB.prepare(
-      `UPDATE stops SET last_seen_at = ?, ping_count = ping_count + 1,
-         neighborhood = CASE WHEN ? = 1 THEN COALESCE(?, neighborhood) ELSE NULL END,
-         street = CASE WHEN ? = 1 THEN COALESCE(?, street) ELSE NULL END,
-         city = COALESCE(?, city), country = COALESCE(?, country),
-         country_code = COALESCE(?, country_code), timezone = COALESCE(?, timezone)
-       WHERE id = ?`,
-    )
-      .bind(
-        snapshot.recordedAt,
-        keepPrecise ? 1 : 0,
-        snapshot.neighborhood,
-        keepPrecise ? 1 : 0,
-        snapshot.street,
-        snapshot.city,
-        snapshot.country,
-        snapshot.countryCode,
-        snapshot.timezone,
-        latestStop.id,
-      )
-      .run();
-    stopUpdated = (updRes.meta.changes ?? 0) > 0;
-  }
-  if (!stopUpdated) {
-    await env.DB.prepare(
-      `INSERT INTO stops (lat, lon, neighborhood, street, city, country, country_code, timezone, arrived_at, last_seen_at, ping_count)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-    )
-      .bind(
-        snapshot.lat,
-        snapshot.lon,
-        snapshot.neighborhood,
-        snapshot.street,
-        snapshot.city,
-        snapshot.country,
-        snapshot.countryCode,
-        snapshot.timezone,
-        snapshot.recordedAt,
-        snapshot.recordedAt,
-      )
-      .run();
+  const { updated } = await saveCurrentLocation(env.DB, snapshot);
+  if (!updated) {
+    const current = (await getCurrentLocation(env.DB)) ?? snapshot;
+    return { snapshot: current, events: [], staleIgnored: true };
   }
 
   const dwellThresholds = activeDwellThresholds(subs);

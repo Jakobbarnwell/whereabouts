@@ -31,8 +31,6 @@ export type VisitState =
       anchorSpeedMps: number | null;
       anchorGeo: GeoPlaceContext;
       departedFrom: {
-        lat: number;
-        lon: number;
         city: string | null;
         country: string | null;
       } | null;
@@ -67,6 +65,7 @@ export interface AppConfig {
   pingToken: string;
   mcpToken: string;
   sharingMode: SharingMode;
+  phonePairedAt: string | null;
   lastMcpSeenAt: string | null;
   onboardingCompletedAt: string | null;
   pushWebhookUrl: string | null;
@@ -89,7 +88,6 @@ export interface NormalizedPing {
 }
 
 export interface LocationSnapshot {
-  id: number;
   lat: number;
   lon: number;
   accuracyM: number | null;
@@ -97,6 +95,7 @@ export interface LocationSnapshot {
   batteryPct: number | null;
   motion: string | null;
   source: string;
+  geocodeKey: string | null;
   neighborhood: string | null;
   street: string | null;
   city: string | null;
@@ -105,21 +104,6 @@ export interface LocationSnapshot {
   timezone: string | null;
   recordedAt: string;
   receivedAt: string;
-}
-
-export interface StopRecord {
-  id: number;
-  lat: number;
-  lon: number;
-  neighborhood: string | null;
-  street: string | null;
-  city: string | null;
-  country: string | null;
-  countryCode: string | null;
-  timezone: string | null;
-  arrivedAt: string;
-  lastSeenAt: string;
-  pingCount: number;
 }
 
 export interface GeofenceTarget {

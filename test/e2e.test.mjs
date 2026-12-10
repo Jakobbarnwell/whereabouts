@@ -806,28 +806,49 @@ describe("Whereabouts Worker regression suite (local Wrangler/D1 with mock geoco
     );
     assert.equal(belgiumArrivals.length, 1, "22m border crossing must trigger immediate country_changed arrival");
 
+    const revCountBeforeSameSpot = reverseGeocodeCalls.length;
+    const pSameSpot = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${pingToken}` },
+      body: JSON.stringify({
+        lat: 51.44021,
+        lon: 4.93001,
+        timestamp: t0Sec + 2060,
+      }),
+    });
+    assert.equal(pSameSpot.status, 200);
+    assert.equal(
+      reverseGeocodeCalls.length,
+      revCountBeforeSameSpot,
+      "Same rounded spot must reuse current_location geocode without calling Nominatim",
+    );
+
+    const pOutOfOrder = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${pingToken}` },
+      body: JSON.stringify({
+        lat: 48.8566,
+        lon: 2.3522,
+        timestamp: t0Sec + 100,
+      }),
+    });
+    assert.equal(pOutOfOrder.status, 200);
+    const outOfOrderBody = await pOutOfOrder.json();
+    assert.equal(outOfOrderBody.stale_ignored, true, "Out-of-order ping must be ignored");
+
     const locDefault = JSON.parse(
       (await mcpCall("/mcp", tokens.access_token, "tools/call", {
         name: "user_location",
         arguments: { history_days: 365 },
       })).json.result.content[0].text,
     );
-    assert.equal(locDefault.history_days, 30, "history_days must be clamped to 30-day retention");
+    assert.equal(locDefault.history_days, undefined, "Live-only server must not expose history_days");
+    assert.equal(locDefault.recent_stops, undefined, "Live-only server must not expose recent_stops");
+    assert.equal(locDefault.country_days, undefined, "Live-only server must not expose country_days");
     assert.equal(locDefault.city, "Baarle-Hertog");
     assert.equal(locDefault.country, "Belgium");
     assert.equal(locDefault.lat, undefined);
-    const dayMs = 86_400_000;
-    const expectedFranceDays =
-      Math.floor(((t0Sec + 11 * 60 + 20) * 1000) / dayMs) - Math.floor((twoDaysAgoSec * 1000) / dayMs) + 1;
-    assert.ok(expectedFranceDays >= 3, "France stay spans at least 3 UTC calendar days");
-    assert.equal(
-      locDefault.country_days["France"],
-      expectedFranceDays,
-      "Multi-day single stop in France must count every UTC calendar day spanned",
-    );
-    assert.equal(locDefault.country_days["United Kingdom"], 1);
-    assert.equal(locDefault.country_days["Netherlands"], 1, "22m border crossing must preserve origin country stop");
-    assert.equal(locDefault.country_days["Belgium"], 1);
+    assert.ok(typeof locDefault.dwell_minutes === "number" && locDefault.dwell_minutes >= 0);
 
     const locCoords = JSON.parse(
       (await mcpCall("/mcp", tokens.access_token, "tools/call", {
@@ -835,7 +856,7 @@ describe("Whereabouts Worker regression suite (local Wrangler/D1 with mock geoco
         arguments: { include_coordinates: true },
       })).json.result.content[0].text,
     );
-    assert.equal(locCoords.lat, 51.4402);
+    assert.equal(locCoords.lat, 51.44021);
 
     await fetch(`${baseUrl}/api/mode`, {
       method: "POST",
@@ -1189,52 +1210,64 @@ describe("Whereabouts Worker regression suite (local Wrangler/D1 with mock geoco
     );
 
     const sqlitePath = path.join(stateDir, "v3/d1/miniflare-D1DatabaseObject", sqliteFiles[0]);
-    const oldIso = new Date(Date.now() - 35 * 86_400_000).toISOString();
-    const dbBeforePrune = new DatabaseSync(sqlitePath);
-    dbBeforePrune
+    const expiredIso = new Date(Date.now() - 3600_000).toISOString();
+    const oldWindowMs = Date.now() - 4 * 3600_000;
+    const dbCheck = new DatabaseSync(sqlitePath);
+    const tables = dbCheck
+      .prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`)
+      .all()
+      .map((r) => r.name);
+    assert.ok(!tables.includes("pings"), "No pings history table should exist");
+    assert.ok(!tables.includes("stops"), "No stops history table should exist");
+    assert.ok(!tables.includes("geocode_cache"), "No geocode_cache history table should exist");
+    const locRows = dbCheck.prepare(`SELECT lat, lon, city FROM current_location`).all();
+    assert.equal(locRows.length, 1, "current_location must hold strictly one live row");
+    assert.notEqual(locRows[0].lat, 40.7128, "Paused-mode ping must not overwrite current_location");
+
+    dbCheck
       .prepare(
-        `INSERT INTO pings (lat, lon, source, street, city, country, recorded_at, received_at)
-         VALUES (52.52, 13.405, 'traccar', 'Old Street', 'Berlin', 'Germany', ?, ?)`,
+        `INSERT INTO oauth_codes (code_hash, client_id, redirect_uri, code_challenge, code_challenge_method, scope, expires_at)
+         VALUES ('expired_code', 'c', 'https://example.com/cb', 'ch', 'S256', 'location:read', ?)`,
       )
-      .run(oldIso, oldIso);
-    dbBeforePrune
+      .run(expiredIso);
+    dbCheck
       .prepare(
-        `INSERT INTO stops (lat, lon, street, city, country, arrived_at, last_seen_at, ping_count)
-         VALUES (52.52, 13.405, 'Old Street', 'Berlin', 'Germany', ?, ?, 1)`,
+        `INSERT INTO oauth_tokens (token_hash, token_type, client_id, scope, expires_at, created_at)
+         VALUES ('expired_tok', 'access', 'c', 'location:read', ?, ?)`,
       )
-      .run(oldIso, oldIso);
-    dbBeforePrune
-      .prepare(`INSERT OR REPLACE INTO geocode_cache (cache_key, payload_json, updated_at) VALUES (?, ?, ?)`)
-      .run("rev:52.5200,13.4050", JSON.stringify({ city: "Berlin" }), oldIso);
-    dbBeforePrune.prepare(`UPDATE visit_state SET updated_at = ? WHERE id = 1`).run(oldIso);
-    dbBeforePrune.close();
+      .run(expiredIso, expiredIso);
+    dbCheck
+      .prepare(`INSERT INTO verified_callbacks (cache_key, verified_until) VALUES ('expired_cb', ?)`)
+      .run(expiredIso);
+    dbCheck
+      .prepare(`INSERT INTO rate_limits (bucket, count, window_start_ms) VALUES ('expired_rl', 5, ?)`)
+      .run(oldWindowMs);
+    dbCheck.close();
 
     const pruneCron = await fetch(`${baseUrl}/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*`);
     assert.equal(pruneCron.status, 200);
 
     const dbAfterPrune = new DatabaseSync(sqlitePath);
     assert.equal(
-      dbAfterPrune.prepare(`SELECT COUNT(*) AS c FROM pings WHERE city = 'Berlin'`).get().c,
+      dbAfterPrune.prepare(`SELECT COUNT(*) AS c FROM oauth_codes WHERE code_hash = 'expired_code'`).get().c,
       0,
-      "Cron must prune pings older than 30 days",
+      "Cron must prune expired oauth_codes",
     );
     assert.equal(
-      dbAfterPrune.prepare(`SELECT COUNT(*) AS c FROM stops WHERE city = 'Berlin'`).get().c,
+      dbAfterPrune.prepare(`SELECT COUNT(*) AS c FROM oauth_tokens WHERE token_hash = 'expired_tok'`).get().c,
       0,
-      "Cron must prune stops older than 30 days",
+      "Cron must prune expired oauth_tokens",
     );
     assert.equal(
-      dbAfterPrune.prepare(`SELECT COUNT(*) AS c FROM geocode_cache WHERE cache_key = 'rev:52.5200,13.4050'`).get().c,
+      dbAfterPrune.prepare(`SELECT COUNT(*) AS c FROM verified_callbacks WHERE cache_key = 'expired_cb'`).get().c,
       0,
-      "Cron must prune geocode_cache entries older than 30 days",
+      "Cron must prune expired verified_callbacks",
     );
-    const visitRow = dbAfterPrune.prepare(`SELECT state_json, state_version FROM visit_state WHERE id = 1`).get();
     assert.equal(
-      visitRow.state_json,
-      '{"status":"unknown"}',
-      "Cron must clear stale visit_state older than 30 days in place without resetting state_version",
+      dbAfterPrune.prepare(`SELECT COUNT(*) AS c FROM rate_limits WHERE bucket = 'expired_rl'`).get().c,
+      0,
+      "Cron must prune old rate_limits",
     );
-    assert.ok(visitRow.state_version > 1, "Clearing stale visit_state must monotonically increment state_version");
     dbAfterPrune.close();
 
     await fetch(`${baseUrl}/api/rotate`, {

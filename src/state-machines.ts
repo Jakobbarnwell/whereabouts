@@ -310,8 +310,6 @@ export function transitionVisit(state: VisitState, input: VisitInput): VisitTran
         anchorSpeedMps: input.speedMps,
         anchorGeo: input.geo,
         departedFrom: {
-          lat: state.lat,
-          lon: state.lon,
           city: state.geo.city,
           country: state.geo.country,
         },

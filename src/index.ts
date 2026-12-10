@@ -11,8 +11,7 @@ import {
   ensureSchema,
   getClientIp,
   getConfig,
-  getLatestPing,
-  hasPhonePing,
+  getCurrentLocation,
   isRateLimited,
   listActiveSubscriptions,
   markOnboardingCompleted,
@@ -340,7 +339,6 @@ export default {
       }
       return noStoreJson({
         ok: true,
-        id: snapshot.id,
         neighborhood: snapshot.neighborhood,
         city: snapshot.city,
         country: snapshot.country,
@@ -429,9 +427,8 @@ export default {
     }
 
     if (path === "/" || path === "/setup") {
-      const [latest, phonePaired, subscriptions, dotPreview] = await Promise.all([
-        getLatestPing(env.DB),
-        hasPhonePing(env.DB),
+      const [latest, subscriptions, dotPreview] = await Promise.all([
+        getCurrentLocation(env.DB),
         listActiveSubscriptions(env.DB),
         buildUserLocationPayload(env, config.sharingMode),
       ]);
@@ -443,7 +440,7 @@ export default {
           mcpToken: config.mcpToken,
           sharingMode: config.sharingMode,
           latest,
-          phonePaired,
+          phonePaired: config.phonePairedAt != null,
           lastMcpSeenAt: config.lastMcpSeenAt,
           onboardingCompleted: config.onboardingCompletedAt != null,
           subscriptions,
@@ -466,16 +463,15 @@ export default {
     }
 
     if (path === "/api/status" && request.method === "GET") {
-      const [latest, phonePaired, subscriptions, dotPreview] = await Promise.all([
-        getLatestPing(env.DB),
-        hasPhonePing(env.DB),
+      const [latest, subscriptions, dotPreview] = await Promise.all([
+        getCurrentLocation(env.DB),
         listActiveSubscriptions(env.DB),
         buildUserLocationPayload(env, config.sharingMode),
       ]);
       return noStoreJson({
         sharingMode: config.sharingMode,
         latest,
-        phonePaired,
+        phonePaired: config.phonePairedAt != null,
         lastMcpSeenAt: config.lastMcpSeenAt,
         subscriptionCount: subscriptions.length,
         subscriptions: subscriptions.map((s) => ({ id: s.id, ...describeSubscription(s) })),

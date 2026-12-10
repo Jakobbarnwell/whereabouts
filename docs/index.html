@@ -881,7 +881,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
             </li>
             <li>
               <h3><span class="node" aria-hidden="true"><svg><use href="#i-cloudflare"/></svg></span>Your Cloudflare account</h3>
-              <p>Your own free account stores it, turns it into a street, city and country, and deletes it after 30 days. It never leaves your Cloudflare server. No one else ever sees it.</p>
+              <p>Your own free account turns it into a street, city and country, and overwrites it whenever you move. It never leaves your Cloudflare server, and no location history is kept.</p>
               <span class="chip">Rue Oberkampf, Paris, France · 14:02</span>
             </li>
             <li>
@@ -952,7 +952,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
         </details>
         <details name="faq">
           <summary>Who else can see where I am?</summary>
-          <p>Nobody. Your location lives in your own Cloudflare account, and the makers of Whereabouts never receive it. Street names come from OpenStreetMap, and each lookup is saved so the same place is never asked twice.</p>
+          <p>Nobody. Your location lives in your own Cloudflare account, and the makers of Whereabouts never receive it. Street names come from OpenStreetMap, and your current spot is reused while you stay there — nothing past where you are now is stored.</p>
         </details>
         <details name="faq">
           <summary>Can I pause it or share less?</summary>
@@ -960,7 +960,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
         </details>
         <details name="faq">
           <summary>How long is my location kept?</summary>
-          <p>30 days. Older location points are deleted automatically.</p>
+          <p>Only until you move. Whereabouts stores a single current location and overwrites it with every update — it keeps no location history at all.</p>
         </details>
         <details name="faq">
           <summary>What does it cost?</summary>
@@ -980,7 +980,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
         </details>
         <details name="faq">
           <summary>How do I remove it?</summary>
-          <p>Remove the server from <span data-agent-text="app">ChatGPT</span>, then delete the Whereabouts Worker and its database in your Cloudflare dashboard. Your location history goes with them.</p>
+          <p>Remove the server from <span data-agent-text="app">ChatGPT</span>, then delete the Whereabouts Worker and its database in your Cloudflare dashboard. Your current location and settings go with them.</p>
         </details>
       </div>
     </section>

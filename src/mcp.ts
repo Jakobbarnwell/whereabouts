@@ -2,12 +2,9 @@ import { timingSafeEqualStr } from "./crypto";
 import {
   deleteBearerGeofence,
   getConfig,
-  getCountryDayCounts,
-  getLatestPing,
-  getLatestStop,
+  getCurrentLocation,
   getVisitState,
   listBearerGeofences,
-  listStops,
   touchMcpSeen,
   validateOAuthToken,
 } from "./db";
@@ -20,6 +17,7 @@ import {
   handleEventsUnsubscribe,
 } from "./events";
 import { formatLocalTime } from "./geocode";
+import { SETTLE_RADIUS_M, haversineMeters } from "./state-machines";
 import type { Env, SharingMode } from "./types";
 
 const SERVER_INFO = {
@@ -28,23 +26,18 @@ const SERVER_INFO = {
 };
 
 const SERVER_INSTRUCTIONS =
-  "Private live location server (read-only). Call user_location for current neighborhood, city, timezone, or recent stop history (raw coordinates stay hidden unless include_coordinates=true). Subscribe to location.visit for silent background arrived/departed nudges, or location.geofence({ address, on, radius_m }) for instant block-level proximity triggers (~300m walking, ~1000m driving/airports).";
+  "Private live location server (read-only, no location history). Call user_location for current neighborhood, street, city, country, timezone, and dwell time (raw coordinates stay hidden unless include_coordinates=true). Subscribe to location.visit for silent background arrived/departed nudges, or location.geofence({ address, on, radius_m }) for instant block-level proximity triggers (~300m walking, ~1000m driving/airports).";
 
 const SERVER_INSTRUCTIONS_WEBHOOK =
-  "Private live location server. Call user_location for current neighborhood, city, timezone, or stop history (raw coordinates stay hidden unless include_coordinates=true). A push webhook is configured: use watch_place({ address, on, radius_m, label }) to add instant enter/leave reminders (~300m walking, ~1000m driving), list_watched_places to inspect active ones, and unwatch_place({ id }) to remove them once triggered.";
+  "Private live location server (no location history). Call user_location for current neighborhood, street, city, country, timezone, and dwell time (raw coordinates stay hidden unless include_coordinates=true). A push webhook is configured: use watch_place({ address, on, radius_m, label }) to add instant enter/leave reminders (~300m walking, ~1000m driving), list_watched_places to inspect active ones, and unwatch_place({ id }) to remove them once triggered.";
 
 const USER_LOCATION_TOOL = {
   name: "user_location",
   description:
-    "Get the user's current semantic whereabouts (neighborhood, street, city, country, timezone, local time, visit status, dwell time, motion, battery, freshness) and optionally recent stop history and country-day counts. Raw coordinates are omitted unless include_coordinates is true.",
+    "Get the user's current semantic whereabouts (neighborhood, street, city, country, timezone, local time, visit status, dwell time, motion, battery, freshness). Raw coordinates are omitted unless include_coordinates is true.",
   inputSchema: {
     type: "object",
     properties: {
-      history_days: {
-        type: "number",
-        description:
-          "Optional number of past days (1-30) to include clustered stops and daily country counts.",
-      },
       include_coordinates: {
         type: "boolean",
         description:
@@ -169,7 +162,7 @@ async function authenticateMcp(
 export async function buildUserLocationPayload(
   env: Env,
   sharingMode: SharingMode,
-  args: { history_days?: unknown; include_coordinates?: unknown } = {},
+  args: { include_coordinates?: unknown } = {},
 ): Promise<Record<string, unknown>> {
   if (sharingMode === "paused") {
     return {
@@ -179,9 +172,8 @@ export async function buildUserLocationPayload(
     };
   }
 
-  const [latest, latestStop, visit] = await Promise.all([
-    getLatestPing(env.DB),
-    getLatestStop(env.DB),
+  const [latest, visit] = await Promise.all([
+    getCurrentLocation(env.DB),
     getVisitState(env.DB),
   ]);
 
@@ -193,86 +185,53 @@ export async function buildUserLocationPayload(
     };
   }
 
-  const staleMin = Math.max(0, Math.round((Date.now() - Date.parse(latest.recordedAt)) / 60_000));
-  const dwellMin =
-    latestStop != null
-      ? Math.max(
-          0,
-          Math.round((Date.parse(latestStop.lastSeenAt) - Date.parse(latestStop.arrivedAt)) / 60_000),
-        )
-      : 0;
-
-  const base: Record<string, unknown> =
-    sharingMode === "coarse"
-      ? {
-          status: "ok",
-          sharing_mode: "coarse",
-          city: latest.city,
-          country: latest.country,
-          country_code: latest.countryCode,
-          timezone: latest.timezone,
-          local_time: formatLocalTime(new Date().toISOString(), latest.timezone),
-          recorded_at: latest.recordedAt,
-          stale_minutes: staleMin,
-        }
-      : {
-          status: "ok",
-          sharing_mode: "normal",
-          neighborhood: latest.neighborhood,
-          street: latest.street,
-          city: latest.city,
-          country: latest.country,
-          country_code: latest.countryCode,
-          timezone: latest.timezone,
-          local_time: formatLocalTime(new Date().toISOString(), latest.timezone),
-          visit_status: visit.state.status,
-          dwell_minutes: dwellMin,
-          motion: latest.motion,
-          battery_pct: latest.batteryPct,
-          recorded_at: latest.recordedAt,
-          stale_minutes: staleMin,
-          ...(args.include_coordinates === true ? { lat: latest.lat, lon: latest.lon } : {}),
-        };
-
-  if (typeof args.history_days === "number" && Number.isFinite(args.history_days) && args.history_days > 0) {
-    const days = Math.max(1, Math.min(30, Math.round(args.history_days)));
-    const [stops, countryDays] = await Promise.all([
-      listStops(env.DB, days, 40),
-      getCountryDayCounts(env.DB, days),
-    ]);
-
-    base.history_days = days;
-    base.country_days = countryDays;
-    base.recent_stops = stops.map((s) => {
-      const stopDwell = Math.max(
-        0,
-        Math.round((Date.parse(s.lastSeenAt) - Date.parse(s.arrivedAt)) / 60_000),
-      );
-      if (sharingMode === "coarse") {
-        return {
-          city: s.city,
-          country: s.country,
-          country_code: s.countryCode,
-          arrived_at: s.arrivedAt,
-          last_seen_at: s.lastSeenAt,
-          dwell_minutes: stopDwell,
-        };
-      }
-      return {
-        neighborhood: s.neighborhood,
-        street: s.street,
-        city: s.city,
-        country: s.country,
-        country_code: s.countryCode,
-        arrived_at: s.arrivedAt,
-        last_seen_at: s.lastSeenAt,
-        dwell_minutes: stopDwell,
-        ...(args.include_coordinates === true ? { lat: s.lat, lon: s.lon } : {}),
-      };
-    });
+  const nowMs = Date.now();
+  const recordedMs = Date.parse(latest.recordedAt);
+  const refMs = Math.max(nowMs, Number.isFinite(recordedMs) ? recordedMs : nowMs);
+  const staleMin = Math.max(0, Math.round((nowMs - recordedMs) / 60_000));
+  let dwellMin = 0;
+  if (visit.state.status === "settled") {
+    dwellMin = Math.max(0, Math.round((refMs - Date.parse(visit.state.arrivedAt)) / 60_000));
+  } else if (
+    visit.state.status === "moving" &&
+    haversineMeters(visit.state.anchorLat, visit.state.anchorLon, latest.lat, latest.lon) <=
+      SETTLE_RADIUS_M
+  ) {
+    dwellMin = Math.max(0, Math.round((refMs - Date.parse(visit.state.anchorSince)) / 60_000));
   }
 
-  return base;
+  if (sharingMode === "coarse") {
+    return {
+      status: "ok",
+      sharing_mode: "coarse",
+      city: latest.city,
+      country: latest.country,
+      country_code: latest.countryCode,
+      timezone: latest.timezone,
+      local_time: formatLocalTime(new Date(nowMs).toISOString(), latest.timezone),
+      recorded_at: latest.recordedAt,
+      stale_minutes: staleMin,
+    };
+  }
+
+  return {
+    status: "ok",
+    sharing_mode: "normal",
+    neighborhood: latest.neighborhood,
+    street: latest.street,
+    city: latest.city,
+    country: latest.country,
+    country_code: latest.countryCode,
+    timezone: latest.timezone,
+    local_time: formatLocalTime(new Date(nowMs).toISOString(), latest.timezone),
+    visit_status: visit.state.status,
+    dwell_minutes: dwellMin,
+    motion: latest.motion,
+    battery_pct: latest.batteryPct,
+    recorded_at: latest.recordedAt,
+    stale_minutes: staleMin,
+    ...(args.include_coordinates === true ? { lat: latest.lat, lon: latest.lon } : {}),
+  };
 }
 
 export async function handleMcpRequest(

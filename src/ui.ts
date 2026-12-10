@@ -316,7 +316,7 @@ export function renderClaimPage(error?: string): string {
     <div class="brand">${PIN_MARK}<h1>Whereabouts</h1></div>
     <div class="card">
       <h2>Set a passphrase</h2>
-      <p>Runs on your own Cloudflare Free account. Location history auto-deletes after 30 days.</p>
+      <p>Runs on your own Cloudflare Free account. Stores only your current location &mdash; no location history.</p>
       ${error ? `<div class="error">${esc(error)}</div>` : ""}
       <form method="POST" action="/claim">
         <label for="passphrase">Passphrase (8+ characters)</label>

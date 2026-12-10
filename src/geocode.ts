@@ -1,5 +1,4 @@
-import { getCachedGeocode, setCachedGeocode } from "./db";
-import type { Env, GeoPlaceContext, NormalizedPing, SharingMode } from "./types";
+import type { Env, GeoPlaceContext, LocationSnapshot, NormalizedPing, SharingMode } from "./types";
 
 const DEFAULT_NOMINATIM_BASE = "https://nominatim.openstreetmap.org";
 const MAX_PLACE_FIELD_LEN = 80;
@@ -86,12 +85,13 @@ export async function reverseGeocode(
   ping: NormalizedPing,
   cfTimezone: string | null,
   sharingMode: SharingMode = "normal",
-): Promise<GeoPlaceContext> {
+  prevLocation: LocationSnapshot | null = null,
+): Promise<{ geo: GeoPlaceContext; geocodeKey: string | null }> {
   const validCfTz = cfTimezone && isValidTimeZone(cfTimezone) ? cfTimezone : null;
   const tz = ping.timezoneHint && isValidTimeZone(ping.timezoneHint) ? ping.timezoneHint : validCfTz;
 
   if (sharingMode === "paused") {
-    return emptyGeo(tz);
+    return { geo: emptyGeo(tz), geocodeKey: null };
   }
 
   const isCoarse = sharingMode === "coarse";
@@ -100,9 +100,8 @@ export async function reverseGeocode(
   const lonStr = ping.lon.toFixed(precision);
   const key = `${isCoarse ? "rev-coarse" : "rev"}:${latStr},${lonStr}`;
 
-  const cached = await getCachedGeocode<GeoPlaceContext>(env.DB, key);
-  if (cached) {
-    return normalizeGeoContext(cached, isCoarse, tz);
+  if (prevLocation && prevLocation.geocodeKey === key) {
+    return { geo: normalizeGeoContext(prevLocation, isCoarse, tz), geocodeKey: key };
   }
 
   const base = (env.GEOCODER_BASE_URL || DEFAULT_NOMINATIM_BASE).replace(/\/$/, "");
@@ -119,7 +118,7 @@ export async function reverseGeocode(
       signal: AbortSignal.timeout(4500),
     });
     if (!res.ok) {
-      return emptyGeo(tz);
+      return { geo: emptyGeo(tz), geocodeKey: null };
     }
     const data = (await res.json()) as { address?: Record<string, string> };
     const addr = data.address ?? {};
@@ -135,10 +134,9 @@ export async function reverseGeocode(
       isCoarse,
       tz,
     );
-    await setCachedGeocode(env.DB, key, resolved);
-    return resolved;
+    return { geo: resolved, geocodeKey: key };
   } catch {
-    return emptyGeo(tz);
+    return { geo: emptyGeo(tz), geocodeKey: null };
   }
 }
 
@@ -148,13 +146,6 @@ export async function forwardGeocode(
 ): Promise<{ lat: number; lon: number; displayName: string } | null> {
   const trimmed = address.trim();
   if (!trimmed) return null;
-
-  const key = `fwd:${trimmed.toLowerCase()}`;
-  const cached = await getCachedGeocode<{ lat: number; lon: number; displayName: string }>(
-    env.DB,
-    key,
-  );
-  if (cached) return cached;
 
   const base = (env.GEOCODER_BASE_URL || DEFAULT_NOMINATIM_BASE).replace(/\/$/, "");
   try {
@@ -177,9 +168,7 @@ export async function forwardGeocode(
       sanitizeSingleLine(first.display_name, MAX_DISPLAY_NAME_LEN) ??
       sanitizeSingleLine(trimmed, MAX_DISPLAY_NAME_LEN) ??
       trimmed.slice(0, MAX_DISPLAY_NAME_LEN);
-    const result = { lat, lon, displayName };
-    await setCachedGeocode(env.DB, key, result);
-    return result;
+    return { lat, lon, displayName };
   } catch {
     return null;
   }
