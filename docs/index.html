@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Whereabouts: let your Dot know where you are</title>
-<meta name="description" content="Whereabouts tells your ChatGPT Dot where you are, so it can help at the right moment. Free, open-source, and self-hosted.">
+<title>Whereabouts: add live location to your Dot</title>
+<meta name="description" content="Add live location to your ChatGPT Dot, Grok Bot, or any MCP agent. An open-source MCP that you self-host. Private, secure, and free.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f8f7f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Whereabouts: let your Dot know where you are">
-<meta property="og:description" content="Free, open-source, and self-hosted.">
+<meta property="og:title" content="Whereabouts: add live location to your Dot">
+<meta property="og:description" content="An open-source MCP that you self-host. Private, secure, and free.">
 <meta property="og:url" content="https://jakobbarnwell.github.io/whereabouts/">
 <meta property="og:image" content="https://jakobbarnwell.github.io/whereabouts/assets/media/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -192,7 +192,7 @@ h1 {
   color: var(--ink);
 }
 .hl-lead { display: block; white-space: nowrap; }
-.sub { margin-top: 26px; font-size: clamp(20px, 1.7vw, 24px); color: var(--muted); letter-spacing: -0.01em; }
+.sub { margin-top: 26px; font-size: clamp(20px, 1.7vw, 24px); color: var(--muted); letter-spacing: -0.01em; text-wrap: balance; }
 
 .pick { display: inline-block; margin: 0; padding: 0; border: 0; border-radius: 0.14em; background: none; color: inherit; font: inherit; letter-spacing: inherit; line-height: inherit; text-align: inherit; white-space: nowrap; cursor: pointer; }
 .pick .ai { display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.14em; vertical-align: -0.06em; fill: currentColor; transition: opacity 0.25s ease; }
@@ -768,9 +768,9 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   <header class="hero" id="top">
     <div class="hero-in">
       <p class="mark"><i></i>Whereabouts</p>
-      <h1><span class="hl-lead">Let <button class="pick" type="button" data-agent-pick aria-describedby="pick-hint"><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span class="pick-name" data-agent-text="name">your Dot</span><svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button></span> know where you are</h1>
+      <h1><span class="hl-lead">Add live location</span> to&nbsp;<button class="pick" type="button" data-agent-pick aria-describedby="pick-hint"><svg class="ai" aria-hidden="true"><use href="#ai-openai"/></svg><span class="pick-name" data-agent-text="name">your Dot</span><svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button></h1>
       <span id="pick-hint" hidden>Choose your AI agent</span>
-      <p class="sub">Free, open-source, and self-hosted.</p>
+      <p class="sub">An open-source MCP that you self&#8209;host. Private, secure, and free.</p>
     </div>
   </header>
 
@@ -968,7 +968,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
   </div>
 </main>
 
-<script src="assets/agent.js?v=10" defer></script>
+<script src="assets/agent.js?v=11" defer></script>
 <script src="assets/ink-data.js?v=6" defer></script>
 <script src="assets/ink.js?v=13" defer></script>
 <script src="assets/site.js?v=14" defer></script>

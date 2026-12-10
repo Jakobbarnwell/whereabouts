@@ -72,7 +72,7 @@
       el.textContent = a.link[1];
     });
     all(".ai use").forEach(function (u) { u.setAttribute("href", "#ai-" + a.icon); });
-    document.title = "Whereabouts: let " + a.name + " know where you are";
+    document.title = "Whereabouts: add live location to " + a.name;
     if (menu) all(".agent-opt", menu).forEach(function (o) { o.setAttribute("aria-checked", String(o.getAttribute("data-key") === a.key)); });
     if (animate && pick) {
       pick.classList.remove("swap");
