@@ -14,7 +14,7 @@ Self-hosted live location MCP server for ChatGPT Dot and Grok Bot on Cloudflare 
 
 ## Setup
 
-1. Click **Deploy to Cloudflare** (provisions a free Worker, D1 SQLite database, and 5-minute Cron Trigger).
+1. Click **Deploy to Cloudflare**, connect GitHub (or GitLab), leave the defaults as-is, and click **Deploy** (provisions a free Worker, D1 SQLite database, and 5-minute Cron Trigger — no credit card needed).
 2. Open your `https://<your-worker>.workers.dev` URL and choose a passphrase.
 3. Pair your phone on `/setup`:
    - **Traccar Client (Android & iOS, recommended):** Install Traccar Client, tap the QR icon, scan the code on `/setup`, and enable tracking.
