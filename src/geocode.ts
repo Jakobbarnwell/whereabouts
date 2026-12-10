@@ -84,15 +84,11 @@ export async function reverseGeocode(
   env: Env,
   ping: NormalizedPing,
   cfTimezone: string | null,
-  sharingMode: SharingMode = "normal",
+  sharingMode: Exclude<SharingMode, "paused"> = "normal",
   prevLocation: LocationSnapshot | null = null,
 ): Promise<{ geo: GeoPlaceContext; geocodeKey: string | null }> {
   const validCfTz = cfTimezone && isValidTimeZone(cfTimezone) ? cfTimezone : null;
   const tz = ping.timezoneHint && isValidTimeZone(ping.timezoneHint) ? ping.timezoneHint : validCfTz;
-
-  if (sharingMode === "paused") {
-    return { geo: emptyGeo(tz), geocodeKey: null };
-  }
 
   const isCoarse = sharingMode === "coarse";
   const precision = isCoarse ? 2 : 4;

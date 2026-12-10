@@ -881,7 +881,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
             </li>
             <li>
               <h3><span class="node" aria-hidden="true"><svg><use href="#i-cloudflare"/></svg></span>Your Cloudflare account</h3>
-              <p>Your own free account turns it into a street, city and country, and overwrites it whenever you move. It never leaves your Cloudflare server, and no location history is kept.</p>
+              <p>Your own free account turns rounded coordinates into a street, city and country via OpenStreetMap and overwrites your current spot whenever you move. Whereabouts keeps no location history, and its makers never see your data.</p>
               <span class="chip">Rue Oberkampf, Paris, France · 14:02</span>
             </li>
             <li>
@@ -952,7 +952,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
         </details>
         <details name="faq">
           <summary>Who else can see where I am?</summary>
-          <p>Nobody. Your location lives in your own Cloudflare account, and the makers of Whereabouts never receive it. Street names come from OpenStreetMap, and your current spot is reused while you stay there — nothing past where you are now is stored.</p>
+          <p>Nobody else. Your location stays in your own Cloudflare account, and the makers of Whereabouts never receive it. OpenStreetMap receives rounded coordinates to look up street or city names, and your current spot is reused while you stay there.</p>
         </details>
         <details name="faq">
           <summary>Can I pause it or share less?</summary>
@@ -960,7 +960,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
         </details>
         <details name="faq">
           <summary>How long is my location kept?</summary>
-          <p>Only until you move. Whereabouts stores a single current location and overwrites it with every update — it keeps no location history at all.</p>
+          <p>Whereabouts stores only your current location (plus brief active-trip state while you're moving) and overwrites it on every update — no location history table is kept. Cloudflare D1 keeps automatic Time Travel backups in your own account for 7 days on the free plan.</p>
         </details>
         <details name="faq">
           <summary>What does it cost?</summary>

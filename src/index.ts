@@ -339,9 +339,9 @@ export default {
       }
       return noStoreJson({
         ok: true,
-        neighborhood: snapshot.neighborhood,
-        city: snapshot.city,
-        country: snapshot.country,
+        neighborhood: staleIgnored || config.sharingMode !== "normal" ? null : snapshot.neighborhood,
+        city: staleIgnored || config.sharingMode === "paused" ? null : snapshot.city,
+        country: staleIgnored || config.sharingMode === "paused" ? null : snapshot.country,
         stale_ignored: staleIgnored,
         events_emitted: events.length,
       });
@@ -440,7 +440,7 @@ export default {
           mcpToken: config.mcpToken,
           sharingMode: config.sharingMode,
           latest,
-          phonePaired: config.phonePairedAt != null,
+          phonePaired: latest?.phonePaired ?? false,
           lastMcpSeenAt: config.lastMcpSeenAt,
           onboardingCompleted: config.onboardingCompletedAt != null,
           subscriptions,
@@ -471,7 +471,7 @@ export default {
       return noStoreJson({
         sharingMode: config.sharingMode,
         latest,
-        phonePaired: config.phonePairedAt != null,
+        phonePaired: latest?.phonePaired ?? false,
         lastMcpSeenAt: config.lastMcpSeenAt,
         subscriptionCount: subscriptions.length,
         subscriptions: subscriptions.map((s) => ({ id: s.id, ...describeSubscription(s) })),

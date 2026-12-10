@@ -636,7 +636,7 @@ describe("Whereabouts Worker regression suite (local Wrangler/D1 with mock geoco
     });
     assert.equal(pDay1Settle26.status, 200);
 
-    const t0Sec = nowSec - 20 * 60;
+    const t0Sec = nowSec - 90 * 60;
     const pDay3SameStop = await fetch(`${baseUrl}/ping`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -754,7 +754,11 @@ describe("Whereabouts Worker regression suite (local Wrangler/D1 with mock geoco
         timestamp: t0Sec + 60,
       }),
     });
-    assert.equal((await pStale.json()).stale_ignored, true);
+    const pStaleJson = await pStale.json();
+    assert.equal(pStaleJson.stale_ignored, true);
+    assert.equal(pStaleJson.neighborhood, null, "Stale ping must not echo stored neighborhood");
+    assert.equal(pStaleJson.city, null, "Stale ping must not echo stored city");
+    assert.equal(pStaleJson.country, null, "Stale ping must not echo stored country");
 
     await new Promise((r) => setTimeout(r, 700));
 
@@ -823,19 +827,6 @@ describe("Whereabouts Worker regression suite (local Wrangler/D1 with mock geoco
       "Same rounded spot must reuse current_location geocode without calling Nominatim",
     );
 
-    const pOutOfOrder = await fetch(`${baseUrl}/ping`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${pingToken}` },
-      body: JSON.stringify({
-        lat: 48.8566,
-        lon: 2.3522,
-        timestamp: t0Sec + 100,
-      }),
-    });
-    assert.equal(pOutOfOrder.status, 200);
-    const outOfOrderBody = await pOutOfOrder.json();
-    assert.equal(outOfOrderBody.stale_ignored, true, "Out-of-order ping must be ignored");
-
     const locDefault = JSON.parse(
       (await mcpCall("/mcp", tokens.access_token, "tools/call", {
         name: "user_location",
@@ -872,6 +863,17 @@ describe("Whereabouts Worker regression suite (local Wrangler/D1 with mock geoco
     assert.equal(locCoarse.city, "Baarle-Hertog");
     assert.equal(locCoarse.neighborhood, undefined);
     assert.equal(locCoarse.lat, undefined);
+
+    const pStaleCoarse = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${pingToken}` },
+      body: JSON.stringify({ lat: 48.8566, lon: 2.3522, timestamp: t0Sec + 60 }),
+    });
+    assert.equal(pStaleCoarse.status, 200);
+    const pStaleCoarseJson = await pStaleCoarse.json();
+    assert.equal(pStaleCoarseJson.stale_ignored, true);
+    assert.equal(pStaleCoarseJson.neighborhood, null, "Stale ping in coarse mode must not leak stored neighborhood");
+    assert.equal(pStaleCoarseJson.city, null);
 
     await fetch(`${baseUrl}/api/mode`, {
       method: "POST",
@@ -1269,6 +1271,39 @@ describe("Whereabouts Worker regression suite (local Wrangler/D1 with mock geoco
       "Cron must prune old rate_limits",
     );
     dbAfterPrune.close();
+
+    await fetch(`${baseUrl}/api/mode`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookieHeader, Origin: baseUrl },
+      body: JSON.stringify({ mode: "normal" }),
+    });
+    const pFuture = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${pingToken}` },
+      body: JSON.stringify({
+        lat: 51.44021,
+        lon: 4.93001,
+        timestamp: "2099-01-01T00:00:00.000Z",
+      }),
+    });
+    assert.equal(pFuture.status, 200);
+    await new Promise((r) => setTimeout(r, 20));
+    const pAfterFuture = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${pingToken}` },
+      body: JSON.stringify({
+        lat: 48.8566,
+        lon: 2.3522,
+      }),
+    });
+    assert.equal(pAfterFuture.status, 200);
+    const afterFutureJson = await pAfterFuture.json();
+    assert.equal(
+      afterFutureJson.stale_ignored,
+      false,
+      "Future phone timestamp must be clamped so subsequent valid pings are never locked out",
+    );
+    assert.equal(afterFutureJson.city, "Paris");
 
     await fetch(`${baseUrl}/api/rotate`, {
       method: "POST",

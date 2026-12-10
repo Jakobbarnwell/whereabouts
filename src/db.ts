@@ -35,7 +35,6 @@ const SCHEMA_STATEMENTS = [
     ping_token TEXT NOT NULL,
     mcp_token TEXT NOT NULL,
     sharing_mode TEXT NOT NULL DEFAULT 'normal',
-    phone_paired_at TEXT,
     last_mcp_seen_at TEXT,
     onboarding_completed_at TEXT,
     push_webhook_url TEXT,
@@ -51,6 +50,7 @@ const SCHEMA_STATEMENTS = [
     battery_pct REAL,
     motion TEXT,
     source TEXT NOT NULL,
+    phone_paired INTEGER NOT NULL DEFAULT 0,
     geocode_key TEXT,
     neighborhood TEXT,
     street TEXT,
@@ -61,6 +61,9 @@ const SCHEMA_STATEMENTS = [
     recorded_at TEXT NOT NULL,
     received_at TEXT NOT NULL
   )`,
+  `DROP TABLE IF EXISTS pings`,
+  `DROP TABLE IF EXISTS stops`,
+  `DROP TABLE IF EXISTS geocode_cache`,
   `CREATE TABLE IF NOT EXISTS visit_state (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     state_json TEXT NOT NULL,
@@ -143,7 +146,7 @@ export async function getConfig(
   await ensureSchema(db);
   const row = await db
     .prepare(
-      `SELECT password_hash, password_salt, session_secret, ping_token, mcp_token, sharing_mode, phone_paired_at, last_mcp_seen_at, onboarding_completed_at, push_webhook_url, push_webhook_key, created_at
+      `SELECT password_hash, password_salt, session_secret, ping_token, mcp_token, sharing_mode, last_mcp_seen_at, onboarding_completed_at, push_webhook_url, push_webhook_key, created_at
        FROM app_config WHERE id = 1`,
     )
     .first<Record<string, string | null>>();
@@ -168,7 +171,6 @@ export async function getConfig(
     pingToken: row.ping_token!,
     mcpToken: row.mcp_token!,
     sharingMode: row.sharing_mode as SharingMode,
-    phonePairedAt: row.phone_paired_at ?? null,
     lastMcpSeenAt: row.last_mcp_seen_at ?? null,
     onboardingCompletedAt: row.onboarding_completed_at ?? null,
     pushWebhookUrl,
@@ -188,8 +190,8 @@ export async function claimInstance(db: D1Database, passphrase: string): Promise
 
   const res = await db
     .prepare(
-      `INSERT OR IGNORE INTO app_config (id, password_hash, password_salt, session_secret, ping_token, mcp_token, sharing_mode, phone_paired_at, last_mcp_seen_at, onboarding_completed_at, push_webhook_url, push_webhook_key, created_at)
-       VALUES (1, ?, ?, ?, ?, ?, 'normal', NULL, NULL, NULL, NULL, NULL, ?)`,
+      `INSERT OR IGNORE INTO app_config (id, password_hash, password_salt, session_secret, ping_token, mcp_token, sharing_mode, last_mcp_seen_at, onboarding_completed_at, push_webhook_url, push_webhook_key, created_at)
+       VALUES (1, ?, ?, ?, ?, ?, 'normal', NULL, NULL, NULL, NULL, ?)`,
     )
     .bind(passwordHash, salt, sessionSecret, pingToken, mcpToken, createdAt)
     .run();
@@ -205,7 +207,6 @@ export async function claimInstance(db: D1Database, passphrase: string): Promise
     pingToken,
     mcpToken,
     sharingMode: "normal",
-    phonePairedAt: null,
     lastMcpSeenAt: null,
     onboardingCompletedAt: null,
     pushWebhookUrl: null,
@@ -221,13 +222,6 @@ export async function verifyPassphrase(config: AppConfig, passphrase: string): P
 
 export async function setSharingMode(db: D1Database, mode: SharingMode): Promise<void> {
   await db.prepare(`UPDATE app_config SET sharing_mode = ? WHERE id = 1`).bind(mode).run();
-}
-
-export async function markPhonePaired(db: D1Database, atIso = new Date().toISOString()): Promise<void> {
-  await db
-    .prepare(`UPDATE app_config SET phone_paired_at = COALESCE(phone_paired_at, ?) WHERE id = 1`)
-    .bind(atIso)
-    .run();
 }
 
 export async function touchMcpSeen(db: D1Database): Promise<void> {
@@ -478,11 +472,14 @@ export async function getCurrentLocation(db: D1Database): Promise<LocationSnapsh
 export async function saveCurrentLocation(
   db: D1Database,
   loc: LocationSnapshot,
+  expectedSharingMode: Exclude<SharingMode, "paused">,
 ): Promise<{ updated: boolean }> {
   const res = await db
     .prepare(
-      `INSERT INTO current_location (id, lat, lon, accuracy_m, speed_mps, battery_pct, motion, source, geocode_key, neighborhood, street, city, country, country_code, timezone, recorded_at, received_at)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO current_location (id, lat, lon, accuracy_m, speed_mps, battery_pct, motion, source, phone_paired, geocode_key, neighborhood, street, city, country, country_code, timezone, recorded_at, received_at)
+       SELECT 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+       FROM app_config
+       WHERE id = 1 AND sharing_mode = ?
        ON CONFLICT(id) DO UPDATE SET
          lat = excluded.lat,
          lon = excluded.lon,
@@ -491,6 +488,7 @@ export async function saveCurrentLocation(
          battery_pct = excluded.battery_pct,
          motion = excluded.motion,
          source = excluded.source,
+         phone_paired = MAX(current_location.phone_paired, excluded.phone_paired),
          geocode_key = excluded.geocode_key,
          neighborhood = excluded.neighborhood,
          street = excluded.street,
@@ -510,6 +508,7 @@ export async function saveCurrentLocation(
       loc.batteryPct,
       loc.motion,
       loc.source,
+      loc.phonePaired ? 1 : 0,
       loc.geocodeKey,
       loc.neighborhood,
       loc.street,
@@ -519,6 +518,7 @@ export async function saveCurrentLocation(
       loc.timezone,
       loc.recordedAt,
       loc.receivedAt,
+      expectedSharingMode,
     )
     .run();
   return { updated: (res.meta.changes ?? 0) > 0 };
@@ -533,6 +533,7 @@ function mapLocationRow(row: Record<string, unknown>): LocationSnapshot {
     batteryPct: row.battery_pct == null ? null : Number(row.battery_pct),
     motion: row.motion == null ? null : String(row.motion),
     source: String(row.source),
+    phonePaired: Number(row.phone_paired ?? 0) === 1 || String(row.source) !== "browser",
     geocodeKey: row.geocode_key == null ? null : String(row.geocode_key),
     neighborhood: row.neighborhood == null ? null : String(row.neighborhood),
     street: row.street == null ? null : String(row.street),

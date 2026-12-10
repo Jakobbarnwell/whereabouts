@@ -136,6 +136,27 @@ export function hydrateVisitState(raw: unknown): VisitState {
   return { status: "unknown" };
 }
 
+export function computeDwellMinutes(
+  state: VisitState,
+  lat: number,
+  lon: number,
+  recordedAt: string,
+  nowMs = Date.now(),
+): number {
+  const recordedMs = Date.parse(recordedAt);
+  const refMs = Math.max(nowMs, Number.isFinite(recordedMs) ? recordedMs : nowMs);
+  if (state.status === "settled") {
+    return Math.max(0, Math.round((refMs - Date.parse(state.arrivedAt)) / 60_000));
+  }
+  if (
+    state.status === "moving" &&
+    haversineMeters(state.anchorLat, state.anchorLon, lat, lon) <= SETTLE_RADIUS_M
+  ) {
+    return Math.max(0, Math.round((refMs - Date.parse(state.anchorSince)) / 60_000));
+  }
+  return 0;
+}
+
 export function transitionVisit(state: VisitState, input: VisitInput): VisitTransitionResult {
   const thresholds = resolveThresholds(input);
   const minDwellMin = thresholds[0] ?? DEFAULT_DWELL_MIN;

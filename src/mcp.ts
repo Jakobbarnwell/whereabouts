@@ -17,7 +17,7 @@ import {
   handleEventsUnsubscribe,
 } from "./events";
 import { formatLocalTime } from "./geocode";
-import { SETTLE_RADIUS_M, haversineMeters } from "./state-machines";
+import { computeDwellMinutes } from "./state-machines";
 import type { Env, SharingMode } from "./types";
 
 const SERVER_INFO = {
@@ -187,18 +187,8 @@ export async function buildUserLocationPayload(
 
   const nowMs = Date.now();
   const recordedMs = Date.parse(latest.recordedAt);
-  const refMs = Math.max(nowMs, Number.isFinite(recordedMs) ? recordedMs : nowMs);
   const staleMin = Math.max(0, Math.round((nowMs - recordedMs) / 60_000));
-  let dwellMin = 0;
-  if (visit.state.status === "settled") {
-    dwellMin = Math.max(0, Math.round((refMs - Date.parse(visit.state.arrivedAt)) / 60_000));
-  } else if (
-    visit.state.status === "moving" &&
-    haversineMeters(visit.state.anchorLat, visit.state.anchorLon, latest.lat, latest.lon) <=
-      SETTLE_RADIUS_M
-  ) {
-    dwellMin = Math.max(0, Math.round((refMs - Date.parse(visit.state.anchorSince)) / 60_000));
-  }
+  const dwellMin = computeDwellMinutes(visit.state, latest.lat, latest.lon, latest.recordedAt, nowMs);
 
   if (sharingMode === "coarse") {
     return {

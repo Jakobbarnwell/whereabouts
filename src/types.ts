@@ -65,7 +65,6 @@ export interface AppConfig {
   pingToken: string;
   mcpToken: string;
   sharingMode: SharingMode;
-  phonePairedAt: string | null;
   lastMcpSeenAt: string | null;
   onboardingCompletedAt: string | null;
   pushWebhookUrl: string | null;
@@ -95,6 +94,7 @@ export interface LocationSnapshot {
   batteryPct: number | null;
   motion: string | null;
   source: string;
+  phonePaired: boolean;
   geocodeKey: string | null;
   neighborhood: string | null;
   street: string | null;

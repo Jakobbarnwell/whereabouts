@@ -6,7 +6,6 @@ import {
   getSubscriptionById,
   getVisitState,
   listActiveSubscriptions,
-  markPhonePaired,
   saveCurrentLocation,
 } from "./db";
 import {
@@ -62,20 +61,22 @@ function asTimeZone(v: unknown): string | null {
 }
 
 function parseTimestamp(v: unknown): string {
+  const nowMs = Date.now();
+  const clamp = (ms: number) => new Date(Math.min(ms, nowMs)).toISOString();
   if (typeof v === "number" && Number.isFinite(v)) {
     const ms = v > 1e12 ? v : v * 1000;
-    return new Date(ms).toISOString();
+    return clamp(ms);
   }
   if (typeof v === "string" && v.trim() !== "") {
     const asNum = Number(v);
     if (Number.isFinite(asNum)) {
       const ms = asNum > 1e12 ? asNum : asNum * 1000;
-      return new Date(ms).toISOString();
+      return clamp(ms);
     }
     const parsed = Date.parse(v);
-    if (Number.isFinite(parsed)) return new Date(parsed).toISOString();
+    if (Number.isFinite(parsed)) return clamp(parsed);
   }
-  return new Date().toISOString();
+  return new Date(nowMs).toISOString();
 }
 
 export function parsePingPayload(
@@ -264,6 +265,28 @@ async function applyVisitTransition(env: Env, input: VisitInput): Promise<Domain
   return [];
 }
 
+function blankSnapshot(normalized: NormalizedPing, receivedAt: string): LocationSnapshot {
+  return {
+    lat: normalized.lat,
+    lon: normalized.lon,
+    accuracyM: normalized.accuracyM,
+    speedMps: normalized.speedMps,
+    batteryPct: normalized.batteryPct,
+    motion: normalized.motion,
+    source: normalized.source,
+    phonePaired: normalized.source !== "browser",
+    geocodeKey: null,
+    neighborhood: null,
+    street: null,
+    city: null,
+    country: null,
+    countryCode: null,
+    timezone: null,
+    recordedAt: normalized.recordedAt,
+    receivedAt,
+  };
+}
+
 export async function ingestPing(
   env: Env,
   normalized: NormalizedPing,
@@ -271,30 +294,9 @@ export async function ingestPing(
   sharingMode: SharingMode = "normal",
 ): Promise<{ snapshot: LocationSnapshot; events: DomainEvent[]; staleIgnored: boolean }> {
   const nowIso = new Date().toISOString();
-  if (normalized.source !== "browser") {
-    await markPhonePaired(env.DB, nowIso);
-  }
 
   if (sharingMode === "paused") {
-    const emptySnapshot: LocationSnapshot = {
-      lat: normalized.lat,
-      lon: normalized.lon,
-      accuracyM: normalized.accuracyM,
-      speedMps: normalized.speedMps,
-      batteryPct: normalized.batteryPct,
-      motion: normalized.motion,
-      source: normalized.source,
-      geocodeKey: null,
-      neighborhood: null,
-      street: null,
-      city: null,
-      country: null,
-      countryCode: null,
-      timezone: null,
-      recordedAt: normalized.recordedAt,
-      receivedAt: nowIso,
-    };
-    return { snapshot: emptySnapshot, events: [], staleIgnored: false };
+    return { snapshot: blankSnapshot(normalized, nowIso), events: [], staleIgnored: false };
   }
 
   const [prevLocation, subs] = await Promise.all([
@@ -306,7 +308,7 @@ export async function ingestPing(
     prevLocation != null &&
     Date.parse(normalized.recordedAt) < Date.parse(prevLocation.recordedAt)
   ) {
-    return { snapshot: prevLocation, events: [], staleIgnored: true };
+    return { snapshot: blankSnapshot(normalized, nowIso), events: [], staleIgnored: true };
   }
 
   const { geo, geocodeKey } = await reverseGeocode(
@@ -325,6 +327,7 @@ export async function ingestPing(
     batteryPct: normalized.batteryPct,
     motion: normalized.motion,
     source: normalized.source,
+    phonePaired: normalized.source !== "browser",
     geocodeKey,
     neighborhood: geo.neighborhood,
     street: geo.street,
@@ -336,10 +339,9 @@ export async function ingestPing(
     receivedAt: nowIso,
   };
 
-  const { updated } = await saveCurrentLocation(env.DB, snapshot);
+  const { updated } = await saveCurrentLocation(env.DB, snapshot, sharingMode);
   if (!updated) {
-    const current = (await getCurrentLocation(env.DB)) ?? snapshot;
-    return { snapshot: current, events: [], staleIgnored: true };
+    return { snapshot: blankSnapshot(normalized, nowIso), events: [], staleIgnored: true };
   }
 
   const dwellThresholds = activeDwellThresholds(subs);
