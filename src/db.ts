@@ -140,17 +140,24 @@ export async function ensureSchema(db: D1Database): Promise<void> {
     .first<{ name: string }>();
   await db.batch(SCHEMA_STATEMENTS.slice(0, 2).map((sql) => db.prepare(sql)));
   if (legacy) {
-    await db
-      .prepare(
-        `INSERT OR IGNORE INTO current_location (id, lat, lon, accuracy_m, speed_mps, battery_pct, motion, source, phone_paired, geocode_key, neighborhood, street, city, country, country_code, timezone, recorded_at, received_at)
-         SELECT 1, lat, lon, accuracy_m, speed_mps, battery_pct, motion, source,
-                CASE WHEN EXISTS (SELECT 1 FROM pings WHERE source != 'browser') THEN 1 ELSE 0 END,
-                NULL, neighborhood, street, city, country, country_code, timezone, recorded_at, received_at
-         FROM pings
-         ORDER BY recorded_at DESC, id DESC
-         LIMIT 1`,
-      )
-      .run();
+    try {
+      await db
+        .prepare(
+          `INSERT OR IGNORE INTO current_location (id, lat, lon, accuracy_m, speed_mps, battery_pct, motion, source, phone_paired, geocode_key, neighborhood, street, city, country, country_code, timezone, recorded_at, received_at)
+           SELECT 1, lat, lon, accuracy_m, speed_mps, battery_pct, motion, source,
+                  CASE WHEN EXISTS (SELECT 1 FROM pings WHERE source != 'browser') THEN 1 ELSE 0 END,
+                  NULL, neighborhood, street, city, country, country_code, timezone, recorded_at, received_at
+           FROM pings
+           ORDER BY recorded_at DESC, id DESC
+           LIMIT 1`,
+        )
+        .run();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/no such table:\s*pings/i.test(msg)) {
+        throw err;
+      }
+    }
   }
   await db.batch(SCHEMA_STATEMENTS.slice(2).map((sql) => db.prepare(sql)));
   schemaInitialized = true;
@@ -477,16 +484,8 @@ export async function checkRateLimit(
 
 export async function pruneExpiredData(db: D1Database, nowMs = Date.now()): Promise<void> {
   const nowIso = new Date(nowMs).toISOString();
-  const movingCutoff = new Date(nowMs - 2 * 3600 * 1000).toISOString();
   const rateLimitCutoffMs = nowMs - 2 * 3600 * 1000;
   await db.batch([
-    db
-      .prepare(
-        `UPDATE visit_state
-         SET state_json = '{"status":"unknown"}', state_version = state_version + 1, updated_at = ?
-         WHERE id = 1 AND updated_at < ? AND json_extract(state_json, '$.status') = 'moving'`,
-      )
-      .bind(nowIso, movingCutoff),
     db.prepare(`DELETE FROM oauth_codes WHERE expires_at <= ?`).bind(nowIso),
     db.prepare(`DELETE FROM oauth_tokens WHERE expires_at <= ?`).bind(nowIso),
     db.prepare(`DELETE FROM verified_callbacks WHERE verified_until <= ?`).bind(nowIso),

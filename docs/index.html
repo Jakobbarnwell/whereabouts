@@ -952,7 +952,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
         </details>
         <details name="faq">
           <summary>Who else can see where I am?</summary>
-          <p>Only your own Cloudflare account and the AI agent you connect — the makers of Whereabouts never receive it. To turn GPS into a street or city name, your server sends rounded coordinates to OpenStreetMap (and reuses that lookup while you stay in the same spot).</p>
+          <p>Your own Cloudflare account, the AI agent you connect, and OpenStreetMap (which receives rounded coordinates to look up street or city names, reused while you stay in the same spot). The makers of Whereabouts never receive it.</p>
         </details>
         <details name="faq">
           <summary>Can I pause it or share less?</summary>
@@ -960,7 +960,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
         </details>
         <details name="faq">
           <summary>How long is my location kept?</summary>
-          <p>Whereabouts stores only your current location (plus active-trip state while you're moving, cleared once you settle or after 2 hours idle) and overwrites it on every update — no location history table is kept. Cloudflare D1 keeps automatic Time Travel backups in your own account for 7 days on the free plan.</p>
+          <p>Whereabouts stores only your current location (plus temporary active-trip state while you're moving; departure city and transit coordinates clear once you settle or after ~2 hours idle) and overwrites it on every update — no location history table is kept. Cloudflare D1 keeps automatic Time Travel backups in your own account for 7 days on the free plan.</p>
         </details>
         <details name="faq">
           <summary>What does it cost?</summary>

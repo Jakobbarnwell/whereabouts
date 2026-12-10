@@ -7,6 +7,7 @@ export const GEOFENCE_EXIT_HYSTERESIS_M = 35;
 export const DEFAULT_DWELL_MIN = 10;
 export const MOVING_MIN_DISTANCE_M = 2_000;
 export const MOVING_COOLDOWN_MS = 25 * 60_000;
+export const IDLE_MOVING_PRUNE_MS = 2 * 3600 * 1000;
 export const STATIONARY_MAX_SPEED_MPS = 5;
 export const ALL_DWELL_NOTIFIED = 61;
 
@@ -193,10 +194,26 @@ export function transitionVisit(state: VisitState, input: VisitInput): VisitTran
       return { nextState: state, changed: false, emitted: [] };
     }
 
+    const elapsedMs = Date.parse(input.nowIso) - Date.parse(state.anchorSince);
     if (state.anchorSpeedMps != null && state.anchorSpeedMps > STATIONARY_MAX_SPEED_MPS) {
+      if (
+        Number.isFinite(elapsedMs) &&
+        elapsedMs >= IDLE_MOVING_PRUNE_MS &&
+        (state.departedFrom != null || state.lastMovingReport != null)
+      ) {
+        return {
+          nextState: {
+            ...state,
+            departedFrom: null,
+            lastMovingReport: null,
+            lastKnownCountry: state.departedFrom?.country ?? state.lastKnownCountry,
+          },
+          changed: true,
+          emitted: [],
+        };
+      }
       return { nextState: state, changed: false, emitted: [] };
     }
-    const elapsedMs = Date.parse(input.nowIso) - Date.parse(state.anchorSince);
     if (!Number.isFinite(elapsedMs) || elapsedMs < minDwellMin * 60_000) {
       return { nextState: state, changed: false, emitted: [] };
     }

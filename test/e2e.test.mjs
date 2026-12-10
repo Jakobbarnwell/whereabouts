@@ -1257,7 +1257,7 @@ describe("Whereabouts Worker regression suite (local Wrangler/D1 with mock geoco
           anchorLat: 48.87,
           anchorLon: 2.36,
           anchorSince: staleMovingIso,
-          anchorSpeedMps: 2,
+          anchorSpeedMps: 25,
           anchorGeo: { neighborhood: null, street: null, city: "Paris", country: "France", countryCode: "FR", timezone: "Europe/Paris" },
           departedFrom: { city: "London", country: "United Kingdom" },
           lastMovingReport: { at: staleMovingIso, lat: 48.87, lon: 2.36 },
@@ -1272,12 +1272,12 @@ describe("Whereabouts Worker regression suite (local Wrangler/D1 with mock geoco
 
     const dbAfterPrune = new DatabaseSync(sqlitePath);
     const visitAfterPrune = dbAfterPrune.prepare(`SELECT state_json, state_version FROM visit_state WHERE id = 1`).get();
-    assert.equal(
-      visitAfterPrune.state_json,
-      '{"status":"unknown"}',
-      "Cron must expire idle moving visit_state after 2 hours",
-    );
-    assert.ok(visitAfterPrune.state_version > 1, "Expiring idle moving visit_state must increment state_version");
+    const visitParsed = JSON.parse(visitAfterPrune.state_json);
+    assert.equal(visitParsed.status, "moving");
+    assert.equal(visitParsed.departedFrom, null, "Cron tick must clear idle departedFrom after 2 hours");
+    assert.equal(visitParsed.lastMovingReport, null, "Cron tick must clear idle lastMovingReport after 2 hours");
+    assert.equal(visitParsed.lastKnownCountry, "United Kingdom", "Cron tick must preserve prior country for touchdown alerts");
+    assert.ok(visitAfterPrune.state_version > 1, "Pruning idle moving state must increment state_version");
     assert.equal(
       dbAfterPrune.prepare(`SELECT COUNT(*) AS c FROM oauth_codes WHERE code_hash = 'expired_code'`).get().c,
       0,
