@@ -453,7 +453,7 @@
   function loadStills() {
     var v = (tallQuery.matches ? "tall" : "wide") + (darkQuery.matches ? "-dark" : "");
     stills.forEach(function (img) {
-      var src = "../assets/media/ink-" + img.getAttribute("data-k") + "-" + v + ".jpg";
+      var src = "assets/media/ink-" + img.getAttribute("data-k") + "-" + v + ".jpg";
       if (img.getAttribute("src") !== src) img.setAttribute("src", src);
     });
   }
