@@ -3,6 +3,7 @@ import {
   commitGeofenceState,
   commitVisitState,
   getCurrentLocation,
+  getSharingMode,
   getSubscriptionById,
   getVisitState,
   listActiveSubscriptions,
@@ -299,10 +300,15 @@ export async function ingestPing(
     return { snapshot: blankSnapshot(normalized, nowIso), events: [], staleIgnored: false };
   }
 
-  const [prevLocation, subs] = await Promise.all([
+  const [prevLocation, subs, liveMode] = await Promise.all([
     getCurrentLocation(env.DB),
     listActiveSubscriptions(env.DB),
+    getSharingMode(env.DB),
   ]);
+  const effectiveMode = liveMode ?? sharingMode;
+  if (effectiveMode === "paused") {
+    return { snapshot: blankSnapshot(normalized, nowIso), events: [], staleIgnored: false };
+  }
 
   if (
     prevLocation != null &&
@@ -315,7 +321,7 @@ export async function ingestPing(
     env,
     normalized,
     cfTimezone,
-    sharingMode,
+    effectiveMode,
     prevLocation,
   );
 
@@ -339,7 +345,7 @@ export async function ingestPing(
     receivedAt: nowIso,
   };
 
-  const { updated } = await saveCurrentLocation(env.DB, snapshot, sharingMode);
+  const { updated } = await saveCurrentLocation(env.DB, snapshot, effectiveMode);
   if (!updated) {
     return { snapshot: blankSnapshot(normalized, nowIso), events: [], staleIgnored: true };
   }

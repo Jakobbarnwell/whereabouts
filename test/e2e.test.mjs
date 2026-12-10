@@ -1244,12 +1244,40 @@ describe("Whereabouts Worker regression suite (local Wrangler/D1 with mock geoco
     dbCheck
       .prepare(`INSERT INTO rate_limits (bucket, count, window_start_ms) VALUES ('expired_rl', 5, ?)`)
       .run(oldWindowMs);
+    const staleMovingIso = new Date(Date.now() - 3 * 3600_000).toISOString();
+    dbCheck
+      .prepare(
+        `UPDATE visit_state
+         SET state_json = ?, updated_at = ?
+         WHERE id = 1`,
+      )
+      .run(
+        JSON.stringify({
+          status: "moving",
+          anchorLat: 48.87,
+          anchorLon: 2.36,
+          anchorSince: staleMovingIso,
+          anchorSpeedMps: 2,
+          anchorGeo: { neighborhood: null, street: null, city: "Paris", country: "France", countryCode: "FR", timezone: "Europe/Paris" },
+          departedFrom: { city: "London", country: "United Kingdom" },
+          lastMovingReport: { at: staleMovingIso, lat: 48.87, lon: 2.36 },
+          lastKnownCountry: "France",
+        }),
+        staleMovingIso,
+      );
     dbCheck.close();
 
     const pruneCron = await fetch(`${baseUrl}/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*`);
     assert.equal(pruneCron.status, 200);
 
     const dbAfterPrune = new DatabaseSync(sqlitePath);
+    const visitAfterPrune = dbAfterPrune.prepare(`SELECT state_json, state_version FROM visit_state WHERE id = 1`).get();
+    assert.equal(
+      visitAfterPrune.state_json,
+      '{"status":"unknown"}',
+      "Cron must expire idle moving visit_state after 2 hours",
+    );
+    assert.ok(visitAfterPrune.state_version > 1, "Expiring idle moving visit_state must increment state_version");
     assert.equal(
       dbAfterPrune.prepare(`SELECT COUNT(*) AS c FROM oauth_codes WHERE code_hash = 'expired_code'`).get().c,
       0,
