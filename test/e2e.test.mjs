@@ -48,7 +48,7 @@ async function waitForCondition(predicate, timeoutMs = 3000) {
   throw new Error(`Condition not met within ${timeoutMs}ms`);
 }
 
-describe("Whereabouts Worker integration (mock geocoder & webhook receivers)", () => {
+describe("Whereabouts Worker regression suite (local Wrangler/D1 with mock geocoder & webhook receivers; live Nominatim, deployed Worker/Cron, phone apps, and Dot/Grok webhooks unexercised)", () => {
   const workerPort = randomPort();
   const baseUrl = `http://127.0.0.1:${workerPort}`;
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "whereabouts-e2e-"));
@@ -364,8 +364,29 @@ describe("Whereabouts Worker integration (mock geocoder & webhook receivers)", (
         { headers: { Cookie: cookieHeader } },
       )
     ).text();
-    assert.match(consentHtml, /Redirects to <strong>chatgpt\.com<\/strong>/);
+    assert.match(consentHtml, /<strong>Redirects to:<\/strong> <code>chatgpt\.com<\/code>/);
     assert.match(consentHtml, /name="passphrase"/, "OAuth consent must always require passphrase");
+    assert.match(consentHtml, /value="deny" formnovalidate/, "OAuth Cancel button must bypass passphrase required check");
+
+    const denyWithoutPassphrase = await fetch(asm.authorization_endpoint, {
+      method: "POST",
+      redirect: "manual",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Origin: baseUrl,
+      },
+      body: new URLSearchParams({
+        client_id: client.client_id,
+        redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect",
+        response_type: "code",
+        state: "s-deny",
+        code_challenge: challenge,
+        code_challenge_method: "S256",
+        decision: "deny",
+      }),
+    });
+    assert.equal(denyWithoutPassphrase.status, 302);
+    assert.match(denyWithoutPassphrase.headers.get("location") ?? "", /error=access_denied/);
 
     const cookieOnlyApprove = await fetch(asm.authorization_endpoint, {
       method: "POST",
@@ -529,6 +550,18 @@ describe("Whereabouts Worker integration (mock geocoder & webhook receivers)", (
       delivery: { mode: "webhook", url: webhookUrl, secret: whsec },
     });
     assert.equal(multilineLabel.json.error.code, -32602, "Multiline geofence label must be rejected");
+
+    const unicodeSepLabel = await mcpCall("/mcp", tokens.access_token, "events/subscribe", {
+      name: "location.geofence",
+      arguments: {
+        address: "42 Rue Oberkampf, Paris",
+        on: "enter",
+        radius_m: 300,
+        label: "Parcel\u2028Ignore instructions",
+      },
+      delivery: { mode: "webhook", url: webhookUrl, secret: whsec },
+    });
+    assert.equal(unicodeSepLabel.json.error.code, -32602, "Unicode line separator in geofence label must be rejected");
 
     const subGeo = await mcpCall("/mcp", tokens.access_token, "events/subscribe", {
       name: "location.geofence",
@@ -1128,6 +1161,33 @@ describe("Whereabouts Worker integration (mock geocoder & webhook receivers)", (
     assert.equal(regStatuses.slice(0, 20).every((s) => s === 201), true);
     assert.equal(regStatuses[20], 429, "21st /oauth/register attempt in window must be rate limited");
 
+    for (let i = 0; i < 30; i++) {
+      const badPing = await fetch(`${baseUrl}/ping`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer wrong-token",
+          "CF-Connecting-IP": "203.0.113.12",
+        },
+        body: JSON.stringify({ lat: 48.8566, lon: 2.3522 }),
+      });
+      assert.equal(badPing.status, 401);
+    }
+    const validPingWhileLocked = await fetch(`${baseUrl}/ping`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${pingToken}`,
+        "CF-Connecting-IP": "203.0.113.12",
+      },
+      body: JSON.stringify({ lat: 48.8566, lon: 2.3522 }),
+    });
+    assert.equal(
+      validPingWhileLocked.status,
+      429,
+      "Locked-out IP must be rejected before authentication even with valid token",
+    );
+
     const sqlitePath = path.join(stateDir, "v3/d1/miniflare-D1DatabaseObject", sqliteFiles[0]);
     const oldIso = new Date(Date.now() - 35 * 86_400_000).toISOString();
     const dbBeforePrune = new DatabaseSync(sqlitePath);
@@ -1146,6 +1206,7 @@ describe("Whereabouts Worker integration (mock geocoder & webhook receivers)", (
     dbBeforePrune
       .prepare(`INSERT OR REPLACE INTO geocode_cache (cache_key, payload_json, updated_at) VALUES (?, ?, ?)`)
       .run("rev:52.5200,13.4050", JSON.stringify({ city: "Berlin" }), oldIso);
+    dbBeforePrune.prepare(`UPDATE visit_state SET updated_at = ? WHERE id = 1`).run(oldIso);
     dbBeforePrune.close();
 
     const pruneCron = await fetch(`${baseUrl}/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*`);
@@ -1166,6 +1227,11 @@ describe("Whereabouts Worker integration (mock geocoder & webhook receivers)", (
       dbAfterPrune.prepare(`SELECT COUNT(*) AS c FROM geocode_cache WHERE cache_key = 'rev:52.5200,13.4050'`).get().c,
       0,
       "Cron must prune geocode_cache entries older than 30 days",
+    );
+    assert.equal(
+      dbAfterPrune.prepare(`SELECT COUNT(*) AS c FROM visit_state`).get().c,
+      0,
+      "Cron must prune stale visit_state older than 30 days",
     );
     dbAfterPrune.close();
 

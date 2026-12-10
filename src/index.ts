@@ -1,15 +1,19 @@
 import { fromBase64, signSessionToken, timingSafeEqualStr, verifySessionToken } from "./crypto";
 import {
   AlreadyClaimedError,
+  LOGIN_RATE_LIMIT,
+  LOGIN_WINDOW_SEC,
   PUSH_VISIT_SUBSCRIPTION_ID,
   checkRateLimit,
   claimInstance,
   clearPushWebhook,
   deleteSubscriptionById,
   ensureSchema,
+  getClientIp,
   getConfig,
   getLatestPing,
   hasPhonePing,
+  isRateLimited,
   listActiveSubscriptions,
   markOnboardingCompleted,
   pruneExpiredData,
@@ -41,15 +45,42 @@ import type { AppConfig, Env, EventSubscription, SharingMode } from "./types";
 
 const SESSION_COOKIE = "whereabouts_session";
 const MAX_PING_BODY_BYTES = 64 * 1024;
-const LOGIN_RATE_LIMIT = 10;
-const LOGIN_WINDOW_SEC = 15 * 60;
 const PING_AUTH_FAIL_LIMIT = 30;
 const PING_AUTH_FAIL_WINDOW_SEC = 15 * 60;
 const PING_RATE_LIMIT = 120;
 const PING_WINDOW_SEC = 60;
 
-function clientIp(request: Request): string {
-  return request.headers.get("CF-Connecting-IP")?.trim() || "unknown";
+async function readBoundedText(request: Request, maxBytes: number): Promise<string | null> {
+  const contentLength = Number(request.headers.get("Content-Length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    return null;
+  }
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
 }
 
 function buildPushWebhookSummary(
@@ -86,10 +117,18 @@ function html(body: string, status = 200, extraHeaders?: Record<string, string>)
   });
 }
 
-function noStoreJson(data: unknown, status = 200): Response {
+function noStoreJson(
+  data: unknown,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
   return Response.json(data, {
     status,
-    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      ...extraHeaders,
+    },
   });
 }
 
@@ -226,27 +265,34 @@ export default {
       }
       if (!config) return noStoreJson({ error: "server_not_initialized" }, 503);
 
-      const ip = clientIp(request);
+      const ip = getClientIp(request);
       const pingRl = await checkRateLimit(env.DB, `ping:${ip}`, PING_RATE_LIMIT, PING_WINDOW_SEC);
       if (!pingRl.allowed) {
-        return Response.json(
-          { error: "rate_limited" },
-          { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(pingRl.retryAfterSec) } },
-        );
+        return noStoreJson({ error: "rate_limited" }, 429, {
+          "Retry-After": String(pingRl.retryAfterSec),
+        });
       }
 
-      const contentLength = Number(request.headers.get("Content-Length") ?? "0");
-      if (Number.isFinite(contentLength) && contentLength > MAX_PING_BODY_BYTES) {
+      const failLock = await isRateLimited(
+        env.DB,
+        `ping_auth_fail:${ip}`,
+        PING_AUTH_FAIL_LIMIT,
+        PING_AUTH_FAIL_WINDOW_SEC,
+      );
+      if (failLock.limited) {
+        return noStoreJson({ error: "rate_limited" }, 429, {
+          "Retry-After": String(failLock.retryAfterSec),
+        });
+      }
+
+      const text = await readBoundedText(request, MAX_PING_BODY_BYTES);
+      if (text == null) {
         return noStoreJson({ error: "payload_too_large" }, 413);
       }
 
       let rawBody: unknown = null;
       let formParams: URLSearchParams | null = null;
       const ct = (request.headers.get("Content-Type") ?? "").toLowerCase();
-      const text = await request.text().catch(() => "");
-      if (new TextEncoder().encode(text).byteLength > MAX_PING_BODY_BYTES) {
-        return noStoreJson({ error: "payload_too_large" }, 413);
-      }
       const trimmed = text.trim();
       if (ct.includes("application/x-www-form-urlencoded")) {
         formParams = new URLSearchParams(trimmed);
@@ -268,15 +314,13 @@ export default {
           PING_AUTH_FAIL_WINDOW_SEC,
         );
         if (!failRl.allowed) {
-          return Response.json(
-            { error: "rate_limited" },
-            { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(failRl.retryAfterSec) } },
-          );
+          return noStoreJson({ error: "rate_limited" }, 429, {
+            "Retry-After": String(failRl.retryAfterSec),
+          });
         }
-        return Response.json(
-          { error: "unauthorized" },
-          { status: 401, headers: { "WWW-Authenticate": 'Basic realm="whereabouts"' } },
-        );
+        return noStoreJson({ error: "unauthorized" }, 401, {
+          "WWW-Authenticate": 'Basic realm="whereabouts"',
+        });
       }
 
       const { ping, responseBody } = parsePingPayload(rawBody, url, formParams);
@@ -337,7 +381,7 @@ export default {
       if (!isSameOrigin(request, url)) return noStoreJson({ error: "cross_origin_forbidden" }, 403);
       const rl = await checkRateLimit(
         env.DB,
-        `login:${clientIp(request)}`,
+        `login:${getClientIp(request)}`,
         LOGIN_RATE_LIMIT,
         LOGIN_WINDOW_SEC,
       );

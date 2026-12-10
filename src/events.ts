@@ -7,19 +7,17 @@ import {
   timingSafeEqualStr,
 } from "./crypto";
 import {
-  countActiveGeofences,
   getConfig,
   getLatestPing,
   listActiveSubscriptions,
   markOnboardingCompleted,
 } from "./db";
-import { forwardGeocode } from "./geocode";
+import { DISALLOWED_CONTROL_RE, forwardGeocode } from "./geocode";
 import { DEFAULT_DWELL_MIN, haversineMeters } from "./state-machines";
 import type { AppConfig, DomainEvent, Env, EventSubscription, GeofenceTarget, SharingMode } from "./types";
 
 const COORDINATE_ONLY_RE =
   /^\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*[,\s]\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*$/;
-const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
 
 const DEFAULT_SUB_TTL_MS = 7 * 24 * 3600 * 1000;
 const MIN_SUB_TTL_MS = 5 * 60 * 1000;
@@ -179,7 +177,7 @@ const INTERNAL_EVENT_DEFINITIONS: InternalEventDefinition[] = [
         throw new McpEventError(-32602, "address is required and must be a non-empty string");
       }
       const trimmedAddress = args.address.trim();
-      if (trimmedAddress.length > MAX_GEOFENCE_ADDRESS_LEN || CONTROL_CHAR_RE.test(trimmedAddress)) {
+      if (trimmedAddress.length > MAX_GEOFENCE_ADDRESS_LEN || DISALLOWED_CONTROL_RE.test(trimmedAddress)) {
         throw new McpEventError(
           -32602,
           `address must be single-line plain text up to ${MAX_GEOFENCE_ADDRESS_LEN} characters`,
@@ -210,7 +208,7 @@ const INTERNAL_EVENT_DEFINITIONS: InternalEventDefinition[] = [
           throw new McpEventError(-32602, "label must be a string");
         }
         const trimmedLabel = args.label.trim();
-        if (trimmedLabel.length > MAX_GEOFENCE_LABEL_LEN || CONTROL_CHAR_RE.test(trimmedLabel)) {
+        if (trimmedLabel.length > MAX_GEOFENCE_LABEL_LEN || DISALLOWED_CONTROL_RE.test(trimmedLabel)) {
           throw new McpEventError(
             -32602,
             `label must be single-line plain text up to ${MAX_GEOFENCE_LABEL_LEN} characters`,
@@ -457,13 +455,6 @@ export async function createBearerGeofence(
     return formatWithLiveMode(JSON.parse(existing.geofence_json) as GeofenceTarget);
   }
 
-  if ((await countActiveGeofences(env.DB)) >= MAX_ACTIVE_GEOFENCES) {
-    throw new McpEventError(
-      -32602,
-      `Maximum of ${MAX_ACTIVE_GEOFENCES} active watched places reached`,
-    );
-  }
-
   const geofence = await resolveNewGeofence(env, args);
   const nowIso = new Date().toISOString();
 
@@ -472,9 +463,16 @@ export async function createBearerGeofence(
        (id, principal, delivery_mode, event_name, arguments_json, callback_url, secret, prev_secret, prev_secret_until, refresh_before, geofence_json, state_version, created_at, updated_at)
      SELECT ?, 'push:webhook', 'bearer_webhook', 'location.geofence', ?, '', '', NULL, NULL, NULL, ?, 0, ?, ?
      FROM app_config
-     WHERE id = 1 AND push_webhook_url IS NOT NULL AND push_webhook_key IS NOT NULL`,
+     WHERE id = 1
+       AND push_webhook_url IS NOT NULL
+       AND push_webhook_key IS NOT NULL
+       AND (
+         SELECT COUNT(*) FROM event_subscriptions
+         WHERE event_name = 'location.geofence'
+           AND (refresh_before IS NULL OR refresh_before > ?)
+       ) < ?`,
   )
-    .bind(id, canonicalJson(args), JSON.stringify(geofence), nowIso, nowIso)
+    .bind(id, canonicalJson(args), JSON.stringify(geofence), nowIso, nowIso, nowIso, MAX_ACTIVE_GEOFENCES)
     .run();
 
   if ((insertRes.meta.changes ?? 0) === 0) {
@@ -486,9 +484,18 @@ export async function createBearerGeofence(
     if (raced?.geofence_json) {
       return formatWithLiveMode(JSON.parse(raced.geofence_json) as GeofenceTarget);
     }
+    const stillConfigured = await env.DB.prepare(
+      `SELECT 1 AS ok FROM app_config WHERE id = 1 AND push_webhook_url IS NOT NULL AND push_webhook_key IS NOT NULL`,
+    ).first<{ ok: number }>();
+    if (!stillConfigured) {
+      throw new McpEventError(
+        -32602,
+        "Push webhook was removed before the place reminder could be saved.",
+      );
+    }
     throw new McpEventError(
       -32602,
-      "Push webhook was removed before the place reminder could be saved.",
+      `Maximum of ${MAX_ACTIVE_GEOFENCES} active watched places reached`,
     );
   }
 
@@ -627,6 +634,13 @@ export async function handleEventsSubscribe(
   const callbackUrl = validateCallbackUrl(delivery.url, allowTestHttp).toString();
   const id = await deriveSubscriptionId(principal, callbackUrl, def.name, args);
 
+  const checkNowIso = new Date().toISOString();
+  await env.DB.prepare(
+    `DELETE FROM event_subscriptions WHERE refresh_before IS NOT NULL AND refresh_before <= ?`,
+  )
+    .bind(checkNowIso)
+    .run();
+
   const existing = await env.DB.prepare(
     `SELECT secret, geofence_json FROM event_subscriptions WHERE id = ?`,
   )
@@ -635,12 +649,6 @@ export async function handleEventsSubscribe(
 
   let newGeofence: GeofenceTarget | null = null;
   if (def.name === "location.geofence" && !existing?.geofence_json) {
-    if (!existing && (await countActiveGeofences(env.DB)) >= MAX_ACTIVE_GEOFENCES) {
-      throw new McpEventError(
-        -32602,
-        `Maximum of ${MAX_ACTIVE_GEOFENCES} active watched places reached`,
-      );
-    }
     newGeofence = await resolveNewGeofence(env, args);
   }
 
@@ -670,7 +678,7 @@ export async function handleEventsSubscribe(
       `UPDATE event_subscriptions
        SET secret = ?, prev_secret = ?, prev_secret_until = ?, refresh_before = ?,
            geofence_json = COALESCE(geofence_json, ?), updated_at = ?
-       WHERE id = ?`,
+       WHERE id = ? AND (refresh_before IS NULL OR refresh_before > ?)`,
     )
       .bind(
         delivery.secret,
@@ -680,6 +688,7 @@ export async function handleEventsSubscribe(
         newGeofence ? JSON.stringify(newGeofence) : null,
         nowIso,
         id,
+        nowIso,
       )
       .run();
     if ((updateRes.meta.changes ?? 0) === 0) {
@@ -694,32 +703,78 @@ export async function handleEventsSubscribe(
     throw new McpEventError(-32603, "Geofence target could not be resolved");
   }
 
-  await env.DB.prepare(
-    `INSERT INTO event_subscriptions
-       (id, principal, event_name, arguments_json, callback_url, secret, prev_secret, prev_secret_until, refresh_before, geofence_json, state_version, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET
-       secret = excluded.secret,
-       prev_secret = excluded.prev_secret,
-       prev_secret_until = excluded.prev_secret_until,
-       refresh_before = excluded.refresh_before,
-       updated_at = excluded.updated_at`,
-  )
-    .bind(
-      id,
-      principal,
-      def.name,
-      canonicalJson(args),
-      callbackUrl,
-      delivery.secret,
-      prevSecret,
-      prevSecretUntil,
-      refreshBefore,
-      newGeofence ? JSON.stringify(newGeofence) : null,
-      nowIso,
-      nowIso,
+  if (def.name === "location.geofence") {
+    const insRes = await env.DB.prepare(
+      `INSERT OR IGNORE INTO event_subscriptions
+         (id, principal, event_name, arguments_json, callback_url, secret, prev_secret, prev_secret_until, refresh_before, geofence_json, state_version, created_at, updated_at)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?
+       WHERE (
+         SELECT COUNT(*) FROM event_subscriptions
+         WHERE event_name = 'location.geofence'
+           AND (refresh_before IS NULL OR refresh_before > ?)
+       ) < ?`,
     )
-    .run();
+      .bind(
+        id,
+        principal,
+        def.name,
+        canonicalJson(args),
+        callbackUrl,
+        delivery.secret,
+        prevSecret,
+        prevSecretUntil,
+        refreshBefore,
+        JSON.stringify(newGeofence),
+        nowIso,
+        nowIso,
+        nowIso,
+        MAX_ACTIVE_GEOFENCES,
+      )
+      .run();
+
+    if ((insRes.meta.changes ?? 0) === 0) {
+      const updRace = await env.DB.prepare(
+        `UPDATE event_subscriptions
+         SET secret = ?, prev_secret = ?, prev_secret_until = ?, refresh_before = ?, updated_at = ?
+         WHERE id = ? AND (refresh_before IS NULL OR refresh_before > ?)`,
+      )
+        .bind(delivery.secret, prevSecret, prevSecretUntil, refreshBefore, nowIso, id, nowIso)
+        .run();
+      if ((updRace.meta.changes ?? 0) === 0) {
+        throw new McpEventError(
+          -32602,
+          `Maximum of ${MAX_ACTIVE_GEOFENCES} active watched places reached`,
+        );
+      }
+    }
+  } else {
+    await env.DB.prepare(
+      `INSERT INTO event_subscriptions
+         (id, principal, event_name, arguments_json, callback_url, secret, prev_secret, prev_secret_until, refresh_before, geofence_json, state_version, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         secret = excluded.secret,
+         prev_secret = excluded.prev_secret,
+         prev_secret_until = excluded.prev_secret_until,
+         refresh_before = excluded.refresh_before,
+         updated_at = excluded.updated_at`,
+    )
+      .bind(
+        id,
+        principal,
+        def.name,
+        canonicalJson(args),
+        callbackUrl,
+        delivery.secret,
+        prevSecret,
+        prevSecretUntil,
+        refreshBefore,
+        null,
+        nowIso,
+        nowIso,
+      )
+      .run();
+  }
 
   await markOnboardingCompleted(env.DB);
   return { id, refreshBefore, cursor: null, truncated: false };

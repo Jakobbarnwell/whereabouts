@@ -1,5 +1,6 @@
 import { randomToken } from "./crypto";
 import {
+  RETENTION_DAYS,
   commitGeofenceState,
   commitVisitState,
   getLatestPing,
@@ -9,7 +10,13 @@ import {
   insertPing,
   listActiveSubscriptions,
 } from "./db";
-import { formatLocalTime, isValidCoord, isValidTimeZone, reverseGeocode } from "./geocode";
+import {
+  formatLocalTime,
+  isValidCoord,
+  isValidTimeZone,
+  reverseGeocode,
+  sanitizeSingleLine,
+} from "./geocode";
 import {
   DEFAULT_DWELL_MIN,
   SETTLE_RADIUS_M,
@@ -299,25 +306,35 @@ export async function ingestPing(
   }
 
   const latestStop = await getLatestStop(env.DB);
+  const retentionCutoffMs = Date.now() - RETENTION_DAYS * 24 * 3600 * 1000;
+  const stopWithinRetention =
+    latestStop != null && Date.parse(latestStop.arrivedAt) >= retentionCutoffMs;
   const countryChangedOnStop =
     Boolean(latestStop?.country && snapshot.country) &&
     latestStop!.country!.toLowerCase() !== snapshot.country!.toLowerCase();
   const sameStop =
     latestStop != null &&
+    stopWithinRetention &&
     !countryChangedOnStop &&
     haversineMeters(latestStop.lat, latestStop.lon, snapshot.lat, snapshot.lon) <= SETTLE_RADIUS_M;
 
   if (sameStop && latestStop) {
+    const keepPrecise = sharingMode === "normal";
     await env.DB.prepare(
-      `UPDATE stops SET last_seen_at = ?, ping_count = ping_count + 1,
-         neighborhood = COALESCE(?, neighborhood), street = COALESCE(?, street),
+      `UPDATE stops SET lat = ?, lon = ?, last_seen_at = ?, ping_count = ping_count + 1,
+         neighborhood = CASE WHEN ? = 1 THEN COALESCE(?, neighborhood) ELSE NULL END,
+         street = CASE WHEN ? = 1 THEN COALESCE(?, street) ELSE NULL END,
          city = COALESCE(?, city), country = COALESCE(?, country),
          country_code = COALESCE(?, country_code), timezone = COALESCE(?, timezone)
        WHERE id = ?`,
     )
       .bind(
+        snapshot.lat,
+        snapshot.lon,
         snapshot.recordedAt,
+        keepPrecise ? 1 : 0,
         snapshot.neighborhood,
+        keepPrecise ? 1 : 0,
         snapshot.street,
         snapshot.city,
         snapshot.country,
@@ -374,6 +391,8 @@ export async function ingestPing(
       );
       if (committed) {
         if (res.fired) {
+          const cleanAddress = sanitizeSingleLine(gf.address, 200) ?? "";
+          const cleanLabel = sanitizeSingleLine(gf.label, 80) ?? cleanAddress.slice(0, 80);
           events.push({
             eventId: `evt_${randomToken(12)}`,
             name: "location.geofence",
@@ -381,8 +400,8 @@ export async function ingestPing(
             targetSubscriptionId: currentSub.id,
             data: {
               event: res.fired,
-              label: gf.label ?? gf.address,
-              address: gf.address,
+              label: cleanLabel,
+              address: cleanAddress,
               distance_m: Math.round(dist),
               city: snapshot.city,
               country: snapshot.country,

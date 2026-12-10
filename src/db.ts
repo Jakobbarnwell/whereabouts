@@ -450,17 +450,36 @@ export async function deleteBearerGeofence(db: D1Database, id: string): Promise<
   return (res.meta.changes ?? 0) === 1;
 }
 
-export async function countActiveGeofences(db: D1Database): Promise<number> {
-  const now = new Date().toISOString();
+export const LOGIN_RATE_LIMIT = 10;
+export const LOGIN_WINDOW_SEC = 15 * 60;
+export const RETENTION_DAYS = 30;
+const RETENTION_MS = RETENTION_DAYS * 24 * 3600 * 1000;
+
+export function getClientIp(request: Request): string {
+  return request.headers.get("CF-Connecting-IP")?.trim() || "unknown";
+}
+
+export async function isRateLimited(
+  db: D1Database,
+  bucket: string,
+  limit: number,
+  windowSec: number,
+  nowMs = Date.now(),
+): Promise<{ limited: boolean; retryAfterSec: number }> {
+  await ensureSchema(db);
+  const windowMs = windowSec * 1000;
   const row = await db
-    .prepare(
-      `SELECT COUNT(*) AS cnt FROM event_subscriptions
-       WHERE event_name = 'location.geofence'
-         AND (refresh_before IS NULL OR refresh_before > ?)`,
-    )
-    .bind(now)
-    .first<{ cnt: number }>();
-  return Number(row?.cnt ?? 0);
+    .prepare(`SELECT count, window_start_ms FROM rate_limits WHERE bucket = ?`)
+    .bind(bucket)
+    .first<{ count: number; window_start_ms: number }>();
+  if (!row) return { limited: false, retryAfterSec: 0 };
+  const windowStartMs = Number(row.window_start_ms);
+  if (nowMs - windowStartMs >= windowMs) return { limited: false, retryAfterSec: 0 };
+  if (Number(row.count) >= limit) {
+    const retryAfterSec = Math.max(1, Math.ceil((windowStartMs + windowMs - nowMs) / 1000));
+    return { limited: true, retryAfterSec };
+  }
+  return { limited: false, retryAfterSec: 0 };
 }
 
 export async function checkRateLimit(
@@ -498,14 +517,21 @@ export async function checkRateLimit(
   return { allowed: true, retryAfterSec: 0 };
 }
 
-export async function pruneExpiredData(db: D1Database, nowMs = Date.now()): Promise<void> {
-  const retentionCutoff = new Date(nowMs - 30 * 24 * 3600 * 1000).toISOString();
-  const nowIso = new Date(nowMs).toISOString();
-  const rateLimitCutoffMs = nowMs - 2 * 3600 * 1000;
-  await db.batch([
+function locationHistoryPruneStatements(db: D1Database, retentionCutoff: string): D1PreparedStatement[] {
+  return [
     db.prepare(`DELETE FROM pings WHERE received_at < ?`).bind(retentionCutoff),
     db.prepare(`DELETE FROM stops WHERE last_seen_at < ?`).bind(retentionCutoff),
     db.prepare(`DELETE FROM geocode_cache WHERE updated_at < ?`).bind(retentionCutoff),
+    db.prepare(`DELETE FROM visit_state WHERE updated_at < ?`).bind(retentionCutoff),
+  ];
+}
+
+export async function pruneExpiredData(db: D1Database, nowMs = Date.now()): Promise<void> {
+  const retentionCutoff = new Date(nowMs - RETENTION_MS).toISOString();
+  const nowIso = new Date(nowMs).toISOString();
+  const rateLimitCutoffMs = nowMs - 2 * 3600 * 1000;
+  await db.batch([
+    ...locationHistoryPruneStatements(db, retentionCutoff),
     db.prepare(`DELETE FROM oauth_codes WHERE expires_at <= ?`).bind(nowIso),
     db.prepare(`DELETE FROM oauth_tokens WHERE expires_at <= ?`).bind(nowIso),
     db.prepare(`DELETE FROM verified_callbacks WHERE verified_until <= ?`).bind(nowIso),
@@ -547,12 +573,8 @@ export async function insertPing(
       ping.receivedAt,
     )
     .run();
-  const cutoff = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
-  await db.batch([
-    db.prepare(`DELETE FROM pings WHERE received_at < ?`).bind(cutoff),
-    db.prepare(`DELETE FROM stops WHERE last_seen_at < ?`).bind(cutoff),
-    db.prepare(`DELETE FROM geocode_cache WHERE updated_at < ?`).bind(cutoff),
-  ]);
+  const cutoff = new Date(Date.now() - RETENTION_MS).toISOString();
+  await db.batch(locationHistoryPruneStatements(db, cutoff));
   return { ...ping, id: Number(res.meta.last_row_id) };
 }
 

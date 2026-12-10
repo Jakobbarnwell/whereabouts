@@ -4,7 +4,8 @@ import type { Env, GeoPlaceContext, NormalizedPing, SharingMode } from "./types"
 const DEFAULT_NOMINATIM_BASE = "https://nominatim.openstreetmap.org";
 const MAX_PLACE_FIELD_LEN = 80;
 const MAX_DISPLAY_NAME_LEN = 160;
-const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/g;
+export const DISALLOWED_CONTROL_RE = /[\u0000-\u001f\u007f\u2028\u2029]/;
+const CONTROL_CHAR_GLOBAL_RE = /[\u0000-\u001f\u007f\u2028\u2029]/g;
 const TZ_CHARS_RE = /^[A-Za-z0-9_+\-/]{1,64}$/;
 const COUNTRY_CODE_RE = /^[A-Z]{2}$/;
 
@@ -12,9 +13,9 @@ export function isValidCoord(lat: number, lon: number): boolean {
   return lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
 }
 
-export function sanitizePlaceField(value: unknown, maxLen = MAX_PLACE_FIELD_LEN): string | null {
+export function sanitizeSingleLine(value: unknown, maxLen = MAX_PLACE_FIELD_LEN): string | null {
   if (typeof value !== "string") return null;
-  const cleaned = value.replace(CONTROL_CHAR_RE, " ").replace(/\s+/g, " ").trim();
+  const cleaned = value.replace(CONTROL_CHAR_GLOBAL_RE, " ").replace(/\s+/g, " ").trim();
   if (!cleaned) return null;
   return cleaned.slice(0, maxLen);
 }
@@ -57,6 +58,29 @@ function emptyGeo(timezone: string | null): GeoPlaceContext {
   };
 }
 
+function normalizeGeoContext(
+  raw: {
+    neighborhood?: unknown;
+    street?: unknown;
+    city?: unknown;
+    country?: unknown;
+    countryCode?: unknown;
+    timezone?: unknown;
+  },
+  isCoarse: boolean,
+  fallbackTz: string | null,
+): GeoPlaceContext {
+  const rawCode = typeof raw.countryCode === "string" ? raw.countryCode.trim().toUpperCase() : "";
+  return {
+    neighborhood: isCoarse ? null : sanitizeSingleLine(raw.neighborhood),
+    street: isCoarse ? null : sanitizeSingleLine(raw.street),
+    city: sanitizeSingleLine(raw.city),
+    country: sanitizeSingleLine(raw.country),
+    countryCode: COUNTRY_CODE_RE.test(rawCode) ? rawCode : null,
+    timezone: typeof raw.timezone === "string" && isValidTimeZone(raw.timezone) ? raw.timezone : fallbackTz,
+  };
+}
+
 export async function reverseGeocode(
   env: Env,
   ping: NormalizedPing,
@@ -78,17 +102,7 @@ export async function reverseGeocode(
 
   const cached = await getCachedGeocode<GeoPlaceContext>(env.DB, key);
   if (cached) {
-    return {
-      neighborhood: isCoarse ? null : sanitizePlaceField(cached.neighborhood),
-      street: isCoarse ? null : sanitizePlaceField(cached.street),
-      city: sanitizePlaceField(cached.city),
-      country: sanitizePlaceField(cached.country),
-      countryCode:
-        typeof cached.countryCode === "string" && COUNTRY_CODE_RE.test(cached.countryCode)
-          ? cached.countryCode
-          : null,
-      timezone: cached.timezone && isValidTimeZone(cached.timezone) ? cached.timezone : tz,
-    };
+    return normalizeGeoContext(cached, isCoarse, tz);
   }
 
   const base = (env.GEOCODER_BASE_URL || DEFAULT_NOMINATIM_BASE).replace(/\/$/, "");
@@ -109,27 +123,18 @@ export async function reverseGeocode(
     }
     const data = (await res.json()) as { address?: Record<string, string> };
     const addr = data.address ?? {};
-    const neighborhood = isCoarse
-      ? null
-      : sanitizePlaceField(addr.neighbourhood ?? addr.suburb ?? addr.quarter ?? addr.city_district);
-    const street = isCoarse
-      ? null
-      : sanitizePlaceField([addr.house_number, addr.road].filter(Boolean).join(" "));
-    const city = sanitizePlaceField(
-      addr.city ?? addr.town ?? addr.village ?? addr.municipality ?? addr.county,
+    const resolved = normalizeGeoContext(
+      {
+        neighborhood: addr.neighbourhood ?? addr.suburb ?? addr.quarter ?? addr.city_district,
+        street: [addr.house_number, addr.road].filter(Boolean).join(" "),
+        city: addr.city ?? addr.town ?? addr.village ?? addr.municipality ?? addr.county,
+        country: addr.country,
+        countryCode: addr.country_code,
+        timezone: tz,
+      },
+      isCoarse,
+      tz,
     );
-    const country = sanitizePlaceField(addr.country);
-    const rawCode = typeof addr.country_code === "string" ? addr.country_code.trim().toUpperCase() : "";
-    const countryCode = COUNTRY_CODE_RE.test(rawCode) ? rawCode : null;
-
-    const resolved: GeoPlaceContext = {
-      neighborhood,
-      street,
-      city,
-      country,
-      countryCode,
-      timezone: tz,
-    };
     await setCachedGeocode(env.DB, key, resolved);
     return resolved;
   } catch {
@@ -169,8 +174,8 @@ export async function forwardGeocode(
     const lon = Number(first.lon);
     if (!isValidCoord(lat, lon)) return null;
     const displayName =
-      sanitizePlaceField(first.display_name, MAX_DISPLAY_NAME_LEN) ??
-      sanitizePlaceField(trimmed, MAX_DISPLAY_NAME_LEN) ??
+      sanitizeSingleLine(first.display_name, MAX_DISPLAY_NAME_LEN) ??
+      sanitizeSingleLine(trimmed, MAX_DISPLAY_NAME_LEN) ??
       trimmed.slice(0, MAX_DISPLAY_NAME_LEN);
     const result = { lat, lon, displayName };
     await setCachedGeocode(env.DB, key, result);

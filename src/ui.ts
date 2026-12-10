@@ -366,7 +366,7 @@ export function renderOAuthConsentPage(opts: {
     <div class="card">
       <h2>Connect ${esc(opts.clientName)}</h2>
       <p>Allow access to your semantic whereabouts, visit and geofence event subscriptions, and (when a push webhook is enabled) place reminder tools.</p>
-      <p class="meta">Redirects to <strong>${esc(opts.redirectHost)}</strong></p>
+      <p><strong>Redirects to:</strong> <code>${esc(opts.redirectHost)}</code></p>
       ${opts.error ? `<div class="error">${esc(opts.error)}</div>` : ""}
       <form method="POST" action="/oauth/authorize">
         <input type="hidden" name="client_id" value="${esc(opts.clientId)}">
@@ -380,7 +380,7 @@ export function renderOAuthConsentPage(opts: {
         <input id="passphrase" name="passphrase" type="password" required autocomplete="current-password" autofocus>
         <div class="actions">
           <button class="btn primary" type="submit" name="decision" value="approve">Approve</button>
-          <button class="btn" type="submit" name="decision" value="deny">Cancel</button>
+          <button class="btn" type="submit" name="decision" value="deny" formnovalidate>Cancel</button>
         </div>
       </form>
     </div>`,
@@ -447,7 +447,7 @@ const STARTER_PROMPTS = [
   {
     id: "p-travel",
     title: "Touchdown briefing (new country)",
-    text: "Subscribe to location.visit with country_only: true on Whereabouts. Whenever I land in a new country, check my email and calendar and send my hotel address in local script, fastest airport route, and eSIM/roaming status.",
+    text: "Subscribe to location.visit with country_only: true on Whereabouts. Whenever I land in a new country, send me a brief arrival note with local time, currency, emergency numbers, and airport transit options (read-only; never message anyone else).",
   },
   {
     id: "p-errand",

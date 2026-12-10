@@ -5,14 +5,17 @@ import {
   timingSafeEqualStr,
 } from "./crypto";
 import {
+  LOGIN_RATE_LIMIT,
+  LOGIN_WINDOW_SEC,
   checkRateLimit,
   consumeOAuthCode,
+  getClientIp,
   getConfig,
   storeOAuthToken,
   validateOAuthToken,
   verifyPassphrase,
 } from "./db";
-import { sanitizePlaceField } from "./geocode";
+import { sanitizeSingleLine } from "./geocode";
 import { renderOAuthConsentPage } from "./ui";
 import type { Env } from "./types";
 
@@ -21,17 +24,19 @@ const REFRESH_TOKEN_TTL_SEC = 60 * 60 * 24 * 180;
 const AUTH_CODE_TTL_SEC = 60 * 5;
 const OAUTH_REGISTER_LIMIT = 20;
 const OAUTH_REGISTER_WINDOW_SEC = 3600;
-const OAUTH_APPROVE_LIMIT = 10;
-const OAUTH_APPROVE_WINDOW_SEC = 15 * 60;
 
-function clientIp(request: Request): string {
-  return request.headers.get("CF-Connecting-IP")?.trim() || "unknown";
-}
-
-function noStoreJson(data: unknown, status = 200): Response {
+function noStoreJson(
+  data: unknown,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
   return Response.json(data, {
     status,
-    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      ...extraHeaders,
+    },
   });
 }
 
@@ -106,15 +111,12 @@ export async function handleOAuthRegister(request: Request, env: Env): Promise<R
   }
   const rl = await checkRateLimit(
     env.DB,
-    `oauth_register:${clientIp(request)}`,
+    `oauth_register:${getClientIp(request)}`,
     OAUTH_REGISTER_LIMIT,
     OAUTH_REGISTER_WINDOW_SEC,
   );
   if (!rl.allowed) {
-    return Response.json(
-      { error: "rate_limited" },
-      { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(rl.retryAfterSec) } },
-    );
+    return noStoreJson({ error: "rate_limited" }, 429, { "Retry-After": String(rl.retryAfterSec) });
   }
   let body: Record<string, unknown>;
   try {
@@ -144,7 +146,7 @@ export async function handleOAuthRegister(request: Request, env: Env): Promise<R
   }
 
   const clientId = `cli_${randomToken(12)}`;
-  const clientName = sanitizePlaceField(body.client_name, 80) ?? "MCP Client";
+  const clientName = sanitizeSingleLine(body.client_name, 80) ?? "MCP Client";
   const now = new Date().toISOString();
 
   await env.DB.prepare(
@@ -244,6 +246,17 @@ export async function handleOAuthAuthorize(request: Request, env: Env, url: URL)
     return new Response("Unknown OAuth client or mismatched redirect_uri.", { status: 400 });
   }
 
+  const consentBase = {
+    clientName: client.clientName,
+    redirectHost: client.redirectHost,
+    clientId,
+    redirectUri,
+    state,
+    codeChallenge,
+    codeChallengeMethod,
+    scope,
+  };
+
   if (isPost) {
     const decision = String(form?.get("decision") ?? "approve");
     if (decision === "deny") {
@@ -255,21 +268,14 @@ export async function handleOAuthAuthorize(request: Request, env: Env, url: URL)
 
     const rl = await checkRateLimit(
       env.DB,
-      `login:${clientIp(request)}`,
-      OAUTH_APPROVE_LIMIT,
-      OAUTH_APPROVE_WINDOW_SEC,
+      `login:${getClientIp(request)}`,
+      LOGIN_RATE_LIMIT,
+      LOGIN_WINDOW_SEC,
     );
     if (!rl.allowed) {
       return noStoreHtml(
         renderOAuthConsentPage({
-          clientName: client.clientName,
-          redirectHost: client.redirectHost,
-          clientId,
-          redirectUri,
-          state,
-          codeChallenge,
-          codeChallengeMethod,
-          scope,
+          ...consentBase,
           error: "Too many attempts. Please wait a few minutes and try again.",
         }),
         429,
@@ -282,14 +288,7 @@ export async function handleOAuthAuthorize(request: Request, env: Env, url: URL)
     if (!ok) {
       return noStoreHtml(
         renderOAuthConsentPage({
-          clientName: client.clientName,
-          redirectHost: client.redirectHost,
-          clientId,
-          redirectUri,
-          state,
-          codeChallenge,
-          codeChallengeMethod,
-          scope,
+          ...consentBase,
           error: "Incorrect passphrase.",
         }),
         401,
@@ -312,18 +311,7 @@ export async function handleOAuthAuthorize(request: Request, env: Env, url: URL)
     return Response.redirect(callback.toString(), 302);
   }
 
-  return noStoreHtml(
-    renderOAuthConsentPage({
-      clientName: client.clientName,
-      redirectHost: client.redirectHost,
-      clientId,
-      redirectUri,
-      state,
-      codeChallenge,
-      codeChallengeMethod,
-      scope,
-    }),
-  );
+  return noStoreHtml(renderOAuthConsentPage(consentBase));
 }
 
 export async function handleOAuthToken(request: Request, env: Env): Promise<Response> {
