@@ -318,9 +318,10 @@ export async function ingestPing(
     !countryChangedOnStop &&
     haversineMeters(latestStop.lat, latestStop.lon, snapshot.lat, snapshot.lon) <= SETTLE_RADIUS_M;
 
+  let stopUpdated = false;
   if (sameStop && latestStop) {
     const keepPrecise = sharingMode === "normal";
-    await env.DB.prepare(
+    const updRes = await env.DB.prepare(
       `UPDATE stops SET last_seen_at = ?, ping_count = ping_count + 1,
          neighborhood = CASE WHEN ? = 1 THEN COALESCE(?, neighborhood) ELSE NULL END,
          street = CASE WHEN ? = 1 THEN COALESCE(?, street) ELSE NULL END,
@@ -341,7 +342,9 @@ export async function ingestPing(
         latestStop.id,
       )
       .run();
-  } else {
+    stopUpdated = (updRes.meta.changes ?? 0) > 0;
+  }
+  if (!stopUpdated) {
     await env.DB.prepare(
       `INSERT INTO stops (lat, lon, neighborhood, street, city, country, country_code, timezone, arrived_at, last_seen_at, ping_count)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,

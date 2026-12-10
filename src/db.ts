@@ -524,7 +524,7 @@ function locationHistoryPruneStatements(
 ): D1PreparedStatement[] {
   return [
     db.prepare(`DELETE FROM pings WHERE received_at < ?`).bind(retentionCutoff),
-    db.prepare(`DELETE FROM stops WHERE arrived_at < ? OR last_seen_at < ?`).bind(retentionCutoff, retentionCutoff),
+    db.prepare(`DELETE FROM stops WHERE last_seen_at < ?`).bind(retentionCutoff),
     db.prepare(`DELETE FROM geocode_cache WHERE updated_at < ?`).bind(retentionCutoff),
     db
       .prepare(
