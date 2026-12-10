@@ -20,7 +20,7 @@ Self-hosted live location MCP server for ChatGPT Dot and Grok Bot on Cloudflare 
    - **Traccar Client (Android & iOS, recommended):** Install Traccar Client, tap the QR icon, scan the code on `/setup`, and enable tracking.
    - **Also supported:** OwnTracks (QR / `.otrc`), Overland, iOS Shortcuts, and Tasker / MacroDroid.
 4. Connect your agent:
-   - **ChatGPT Dot:** In a web browser (not the mobile app), open [chatgpt.com/plugins](https://chatgpt.com/plugins) -> **+** -> **Add custom MCP server**. Paste `https://<your-worker>.workers.dev/mcp`, pick **OAuth**, approve with your passphrase, create the plugin, and install it (or use `/mcp/<token>` with **No authentication**). Your Dot shares installed plugins automatically.
+   - **ChatGPT Dot:** In a web browser (not the mobile app), open [chatgpt.com/plugins](https://chatgpt.com/plugins) -> **+** -> **Add custom MCP server**. Paste `https://<your-worker>.workers.dev/mcp`, pick **OAuth**, approve with your passphrase, create the plugin, and install it (or use `/mcp/<token>` with **No authentication**). It'll appear in your Dot automatically — then copy the starter prompt from `/setup` into your Dot to turn on proactive nudges.
    - **Grok Bot:** Ask Grok Bot in a private chat to add `https://<your-worker>.workers.dev/mcp` as a custom connector (or add it under **Connect apps -> Add a custom connector** on desktop / [grok.com/connectors](https://grok.com/connectors)). For proactive nudges and place reminders, create a Grok Bot routine with a **Webhook trigger**, save it as Active, and paste its URL and Bearer key under **Push webhook (Grok Bot)** on `/setup`.
 
 ## Privacy and security
