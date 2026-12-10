@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "license": "MIT",
   "private": true,
-  "description": "Self-hosted Cloudflare Worker location MCP server for ChatGPT Dot, Traccar Client, OwnTracks, Overland, and Shortcuts.",
+  "description": "Self-hosted Cloudflare Worker location MCP server for ChatGPT Dot, Grok Bot, OwnTracks, Traccar Client, Overland, and Shortcuts.",
   "type": "module",
   "cloudflare": {
     "label": "Whereabouts",

@@ -592,18 +592,36 @@ export function renderSetupPage(opts: {
         <div class="topbar">
           <h2>Pair your phone (Android &amp; iOS)</h2>
           <div class="segmented" role="group" aria-label="Phone app">
-            <button type="button" id="app-btn-traccar" class="active" onclick="selectApp('traccar')">Traccar Client</button>
-            <button type="button" id="app-btn-owntracks" onclick="selectApp('owntracks')">OwnTracks</button>
+            <button type="button" id="app-btn-owntracks" class="active" onclick="selectApp('owntracks')">OwnTracks</button>
+            <button type="button" id="app-btn-traccar" onclick="selectApp('traccar')">Traccar Client</button>
           </div>
         </div>
 
-        <div id="panel-traccar" class="row">
+        <div id="panel-owntracks" class="row">
+          <div class="qr-wrap" aria-label="OwnTracks QR code">${ownTracksQr}</div>
+          <div class="col">
+            <p>Open-source, zero analytics, and built for all-day battery life &mdash; pings go straight to your Cloudflare server and nowhere else.</p>
+            <ol>
+              <li>Install <strong>OwnTracks</strong> (free on App Store &amp; Google Play).</li>
+              <li><strong>Android (2.6+):</strong> enable <em>Preferences &rarr; Advanced &rarr; Allow external configuration</em> first.</li>
+              <li>Scan this QR code (or tap below on mobile) and allow Always location.</li>
+            </ol>
+            <div class="actions">
+              <a class="btn primary" href="${esc(ownTracksUri)}">Open in OwnTracks</a>
+              <a class="btn" href="/api/owntracks.otrc" download="whereabouts.otrc">Download .otrc</a>
+              <button class="btn" type="button" id="test-ping-btn" onclick="sendBrowserPing()">Send browser location</button>
+              <button class="btn" type="button" onclick="showStep(2)">Next: Connect Dot &rarr;</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-traccar" class="row hidden">
           <div class="qr-wrap" aria-label="Traccar Client QR code">${traccarQr}</div>
           <div class="col">
-            <p>Leanest single-purpose sender — built-in QR scanner, no hidden settings on Android or iOS, and stop-detection so it sleeps when you're still.</p>
+            <p>Open-source alternative with a built-in QR scanner. Scan the code below <strong>before</strong> turning Service status on so it never sends to Traccar's demo server.</p>
             <ol>
               <li>Install <strong>Traccar Client</strong> (free on Google Play &amp; App Store).</li>
-              <li>Open Traccar Client, tap the <strong>QR icon</strong>, and scan this code.</li>
+              <li>Open Traccar Client, tap the <strong>QR icon</strong>, and scan this code first.</li>
               <li>Turn <strong>Service status</strong> on and allow background location.</li>
             </ol>
             <label style="margin-top:8px">Server URL (manual setup)</label>
@@ -617,24 +635,8 @@ export function renderSetupPage(opts: {
               <button class="btn" type="button" onclick="copyText('traccar-id', this)">Copy ID</button>
             </div>
             <div class="actions">
-              <button class="btn" type="button" id="test-ping-btn" onclick="sendBrowserPing()">Send browser location</button>
+              <button class="btn" type="button" onclick="sendBrowserPing()">Send browser location</button>
               <button class="btn primary" type="button" onclick="showStep(2)">Next: Connect Dot &rarr;</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="panel-owntracks" class="row hidden">
-          <div class="qr-wrap" aria-label="OwnTracks QR code">${ownTracksQr}</div>
-          <div class="col">
-            <ol>
-              <li>Install <strong>OwnTracks</strong> (Play Store &amp; App Store).</li>
-              <li><strong>Android (2.6+):</strong> enable <em>Preferences &rarr; Advanced &rarr; Allow external configuration</em> first.</li>
-              <li>Scan this QR code (or tap below on mobile) and allow Always location.</li>
-            </ol>
-            <div class="actions">
-              <a class="btn primary" href="${esc(ownTracksUri)}">Open in OwnTracks</a>
-              <a class="btn" href="/api/owntracks.otrc" download="whereabouts.otrc">Download .otrc</a>
-              <button class="btn" type="button" onclick="showStep(2)">Next: Connect Dot &rarr;</button>
             </div>
           </div>
         </div>
@@ -721,7 +723,7 @@ export function renderSetupPage(opts: {
 
     <script>
 
-      let uiState = ${showLivePanel ? "{ view: 'live' }" : `{ view: 'guide', step: ${initialStep}, app: 'traccar' }`};
+      let uiState = ${showLivePanel ? "{ view: 'live' }" : `{ view: 'guide', step: ${initialStep}, app: 'owntracks' }`};
 
       function reduceUi(state, action) {
         switch (action.type) {
@@ -729,7 +731,7 @@ export function renderSetupPage(opts: {
             return {
               view: 'guide',
               step: action.step || (state.view === 'guide' ? state.step : 1),
-              app: state.view === 'guide' ? state.app : 'traccar',
+              app: state.view === 'guide' ? state.app : 'owntracks',
             };
           case 'closeGuide':
             return { view: 'live' };
@@ -737,7 +739,7 @@ export function renderSetupPage(opts: {
             return {
               view: 'guide',
               step: action.step,
-              app: state.view === 'guide' ? state.app : 'traccar',
+              app: state.view === 'guide' ? state.app : 'owntracks',
             };
           case 'selectApp':
             return {
