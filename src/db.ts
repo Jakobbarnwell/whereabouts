@@ -517,12 +517,22 @@ export async function checkRateLimit(
   return { allowed: true, retryAfterSec: 0 };
 }
 
-function locationHistoryPruneStatements(db: D1Database, retentionCutoff: string): D1PreparedStatement[] {
+function locationHistoryPruneStatements(
+  db: D1Database,
+  retentionCutoff: string,
+  nowIso: string,
+): D1PreparedStatement[] {
   return [
     db.prepare(`DELETE FROM pings WHERE received_at < ?`).bind(retentionCutoff),
-    db.prepare(`DELETE FROM stops WHERE last_seen_at < ?`).bind(retentionCutoff),
+    db.prepare(`DELETE FROM stops WHERE arrived_at < ? OR last_seen_at < ?`).bind(retentionCutoff, retentionCutoff),
     db.prepare(`DELETE FROM geocode_cache WHERE updated_at < ?`).bind(retentionCutoff),
-    db.prepare(`DELETE FROM visit_state WHERE updated_at < ?`).bind(retentionCutoff),
+    db
+      .prepare(
+        `UPDATE visit_state
+         SET state_json = '{"status":"unknown"}', state_version = state_version + 1, updated_at = ?
+         WHERE id = 1 AND updated_at < ? AND state_json != '{"status":"unknown"}'`,
+      )
+      .bind(nowIso, retentionCutoff),
   ];
 }
 
@@ -531,7 +541,7 @@ export async function pruneExpiredData(db: D1Database, nowMs = Date.now()): Prom
   const nowIso = new Date(nowMs).toISOString();
   const rateLimitCutoffMs = nowMs - 2 * 3600 * 1000;
   await db.batch([
-    ...locationHistoryPruneStatements(db, retentionCutoff),
+    ...locationHistoryPruneStatements(db, retentionCutoff, nowIso),
     db.prepare(`DELETE FROM oauth_codes WHERE expires_at <= ?`).bind(nowIso),
     db.prepare(`DELETE FROM oauth_tokens WHERE expires_at <= ?`).bind(nowIso),
     db.prepare(`DELETE FROM verified_callbacks WHERE verified_until <= ?`).bind(nowIso),
@@ -573,8 +583,9 @@ export async function insertPing(
       ping.receivedAt,
     )
     .run();
-  const cutoff = new Date(Date.now() - RETENTION_MS).toISOString();
-  await db.batch(locationHistoryPruneStatements(db, cutoff));
+  const nowMs = Date.now();
+  const cutoff = new Date(nowMs - RETENTION_MS).toISOString();
+  await db.batch(locationHistoryPruneStatements(db, cutoff, new Date(nowMs).toISOString()));
   return { ...ping, id: Number(res.meta.last_row_id) };
 }
 

@@ -321,7 +321,7 @@ export async function ingestPing(
   if (sameStop && latestStop) {
     const keepPrecise = sharingMode === "normal";
     await env.DB.prepare(
-      `UPDATE stops SET lat = ?, lon = ?, last_seen_at = ?, ping_count = ping_count + 1,
+      `UPDATE stops SET last_seen_at = ?, ping_count = ping_count + 1,
          neighborhood = CASE WHEN ? = 1 THEN COALESCE(?, neighborhood) ELSE NULL END,
          street = CASE WHEN ? = 1 THEN COALESCE(?, street) ELSE NULL END,
          city = COALESCE(?, city), country = COALESCE(?, country),
@@ -329,8 +329,6 @@ export async function ingestPing(
        WHERE id = ?`,
     )
       .bind(
-        snapshot.lat,
-        snapshot.lon,
         snapshot.recordedAt,
         keepPrecise ? 1 : 0,
         snapshot.neighborhood,

@@ -4,8 +4,8 @@ import type { Env, GeoPlaceContext, NormalizedPing, SharingMode } from "./types"
 const DEFAULT_NOMINATIM_BASE = "https://nominatim.openstreetmap.org";
 const MAX_PLACE_FIELD_LEN = 80;
 const MAX_DISPLAY_NAME_LEN = 160;
-export const DISALLOWED_CONTROL_RE = /[\u0000-\u001f\u007f\u2028\u2029]/;
-const CONTROL_CHAR_GLOBAL_RE = /[\u0000-\u001f\u007f\u2028\u2029]/g;
+export const DISALLOWED_CONTROL_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+const CONTROL_CHAR_GLOBAL_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
 const TZ_CHARS_RE = /^[A-Za-z0-9_+\-/]{1,64}$/;
 const COUNTRY_CODE_RE = /^[A-Z]{2}$/;
 

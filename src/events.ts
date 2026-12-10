@@ -469,10 +469,10 @@ export async function createBearerGeofence(
        AND (
          SELECT COUNT(*) FROM event_subscriptions
          WHERE event_name = 'location.geofence'
-           AND (refresh_before IS NULL OR refresh_before > ?)
+           AND (refresh_before IS NULL OR refresh_before > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
        ) < ?`,
   )
-    .bind(id, canonicalJson(args), JSON.stringify(geofence), nowIso, nowIso, nowIso, MAX_ACTIVE_GEOFENCES)
+    .bind(id, canonicalJson(args), JSON.stringify(geofence), nowIso, nowIso, MAX_ACTIVE_GEOFENCES)
     .run();
 
   if ((insertRes.meta.changes ?? 0) === 0) {
@@ -634,12 +634,10 @@ export async function handleEventsSubscribe(
   const callbackUrl = validateCallbackUrl(delivery.url, allowTestHttp).toString();
   const id = await deriveSubscriptionId(principal, callbackUrl, def.name, args);
 
-  const checkNowIso = new Date().toISOString();
   await env.DB.prepare(
-    `DELETE FROM event_subscriptions WHERE refresh_before IS NOT NULL AND refresh_before <= ?`,
-  )
-    .bind(checkNowIso)
-    .run();
+    `DELETE FROM event_subscriptions
+     WHERE refresh_before IS NOT NULL AND refresh_before <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
+  ).run();
 
   const existing = await env.DB.prepare(
     `SELECT secret, geofence_json FROM event_subscriptions WHERE id = ?`,
@@ -678,7 +676,7 @@ export async function handleEventsSubscribe(
       `UPDATE event_subscriptions
        SET secret = ?, prev_secret = ?, prev_secret_until = ?, refresh_before = ?,
            geofence_json = COALESCE(geofence_json, ?), updated_at = ?
-       WHERE id = ? AND (refresh_before IS NULL OR refresh_before > ?)`,
+       WHERE id = ? AND (refresh_before IS NULL OR refresh_before > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
     )
       .bind(
         delivery.secret,
@@ -688,7 +686,6 @@ export async function handleEventsSubscribe(
         newGeofence ? JSON.stringify(newGeofence) : null,
         nowIso,
         id,
-        nowIso,
       )
       .run();
     if ((updateRes.meta.changes ?? 0) === 0) {
@@ -711,7 +708,7 @@ export async function handleEventsSubscribe(
        WHERE (
          SELECT COUNT(*) FROM event_subscriptions
          WHERE event_name = 'location.geofence'
-           AND (refresh_before IS NULL OR refresh_before > ?)
+           AND (refresh_before IS NULL OR refresh_before > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
        ) < ?`,
     )
       .bind(
@@ -727,7 +724,6 @@ export async function handleEventsSubscribe(
         JSON.stringify(newGeofence),
         nowIso,
         nowIso,
-        nowIso,
         MAX_ACTIVE_GEOFENCES,
       )
       .run();
@@ -736,9 +732,9 @@ export async function handleEventsSubscribe(
       const updRace = await env.DB.prepare(
         `UPDATE event_subscriptions
          SET secret = ?, prev_secret = ?, prev_secret_until = ?, refresh_before = ?, updated_at = ?
-         WHERE id = ? AND (refresh_before IS NULL OR refresh_before > ?)`,
+         WHERE id = ? AND (refresh_before IS NULL OR refresh_before > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
       )
-        .bind(delivery.secret, prevSecret, prevSecretUntil, refreshBefore, nowIso, id, nowIso)
+        .bind(delivery.secret, prevSecret, prevSecretUntil, refreshBefore, nowIso, id)
         .run();
       if ((updRace.meta.changes ?? 0) === 0) {
         throw new McpEventError(
