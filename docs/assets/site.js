@@ -705,20 +705,18 @@
     }
   });
 
-  all(".more, .guide-btn").forEach(function (btn) {
-    var target = document.getElementById(btn.getAttribute("aria-controls"));
-    if (!target) return;
-    var label = btn.firstChild;
-    var openText = btn.getAttribute("data-open-label") || "Show less";
-    var closedText = btn.getAttribute("data-closed-label") || "Learn more";
-    btn.addEventListener("click", function () {
-      var open = btn.getAttribute("aria-expanded") !== "true";
-      btn.setAttribute("aria-expanded", open ? "true" : "false");
-      target.classList.toggle("open", open);
-      label.textContent = open ? openText : closedText;
+  var more = document.querySelector(".more");
+  var drawer = document.getElementById("flow");
+  if (more && drawer) {
+    var label = more.firstChild;
+    more.addEventListener("click", function () {
+      var open = more.getAttribute("aria-expanded") !== "true";
+      more.setAttribute("aria-expanded", open ? "true" : "false");
+      drawer.classList.toggle("open", open);
+      label.textContent = open ? "Show less" : "Learn more";
       setTimeout(measure, 650);
     });
-  });
+  }
 
   all(".faq details").forEach(function (d) {
     d.addEventListener("toggle", function () { setTimeout(measure, 50); });

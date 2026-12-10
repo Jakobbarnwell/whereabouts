@@ -442,7 +442,7 @@ html:not(.js) .cue { display: none; }
 .more i::after { transform: rotate(90deg); }
 .more[aria-expanded="true"] i::after { transform: rotate(0deg); }
 .js .drawer { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.6s var(--ease), visibility 0s linear 0.6s; }
-html:not(.js) .more, html:not(.js) .guide-btn { display: none; }
+html:not(.js) .more { display: none; }
 .js .drawer.open { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows 0.6s var(--ease), visibility 0s; }
 .drawer > div { overflow: hidden; min-height: 0; }
 .flow { --fgap: clamp(24px, 3vw, 48px); position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--fgap); padding-top: 48px; }
@@ -505,12 +505,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
 }
 .tl:hover { background: rgba(var(--ink-rgb), 0.11); }
 .tl svg { width: 19px; height: 19px; fill: currentColor; }
-.guide-btn { border: 0; font-family: inherit; cursor: pointer; }
-.guide-btn i { position: relative; width: 13px; height: 13px; order: -1; }
-.guide-btn i::before, .guide-btn i::after { content: ""; position: absolute; left: 0; top: 5.5px; width: 13px; height: 2px; border-radius: 2px; background: currentColor; transition: transform 0.35s var(--ease); }
-.guide-btn i::after { transform: rotate(90deg); }
-.guide-btn[aria-expanded="true"] i::after { transform: rotate(0deg); }
-.cf-walk { margin-top: 36px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: center; padding: clamp(20px, 3vw, 36px); border-radius: 26px; background: var(--surface); box-shadow: 0 0 0 1px rgba(var(--ink-rgb), 0.08); }
+.cf-walk { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: center; padding: clamp(20px, 3vw, 36px); border-radius: 26px; background: var(--surface); box-shadow: 0 0 0 1px rgba(var(--ink-rgb), 0.08); }
 .cf-shot { position: relative; margin: 0; border-radius: 16px; overflow: hidden; background: #ffffff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 18px 40px -22px var(--shade); }
 .cf-shot img { width: 100%; height: auto; }
 .cf-pin { position: absolute; width: clamp(20px, 2.2vw, 28px); height: clamp(20px, 2.2vw, 28px); transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; font-size: clamp(11px, 1.1vw, 14px); font-weight: 600; color: #ffffff; background: #141413; box-shadow: 0 0 0 2px #ffffff, 0 6px 14px rgba(0, 0, 0, 0.28); }
@@ -901,12 +896,11 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
 
     <section class="sec install" id="install" aria-labelledby="install-h">
       <h2 id="install-h">Set it up in three (free) steps</h2>
-      <div>
       <ol class="steps">
         <li>
           <h3>Deploy to Cloudflare</h3>
           <p>Sign in to a free Cloudflare account, connect GitHub (or GitLab), leave the defaults as-is, and click <strong>Deploy</strong>. No credit card needed.</p>
-          <div class="act"><a class="btn" href="https://deploy.workers.cloudflare.com/?url=https://github.com/Jakobbarnwell/whereabouts"><svg aria-hidden="true"><use href="#i-cloudflare"/></svg>Deploy to Cloudflare</a><button class="tl guide-btn" type="button" aria-expanded="false" aria-controls="cf-guide" data-open-label="Hide walkthrough" data-closed-label="See what to click">See what to click<i aria-hidden="true"></i></button></div>
+          <div class="act"><a class="btn" href="https://deploy.workers.cloudflare.com/?url=https://github.com/Jakobbarnwell/whereabouts"><svg aria-hidden="true"><use href="#i-cloudflare"/></svg>Deploy to Cloudflare</a></div>
         </li>
         <li>
           <h3>Connect your phone</h3>
@@ -920,28 +914,23 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
           <div class="act"><a class="tl" data-agent-link href="https://chatgpt.com/plugins">Open ChatGPT plugins</a></div>
         </li>
       </ol>
-      <div class="drawer" id="cf-guide">
-        <div>
-          <div class="cf-walk">
-            <figure class="cf-shot">
-              <img src="assets/media/cloudflare-setup.webp" alt="Cloudflare Set up your application screen showing Git account connection, Create private Git repository checkbox, pre-filled Project name and D1 database fields, and the Deploy button." width="1120" height="1106" loading="lazy">
-              <span class="cf-pin" style="left:84%;top:23.8%" aria-hidden="true">1</span>
-              <span class="cf-pin" style="left:47%;top:41%" aria-hidden="true">2</span>
-              <span class="cf-pin" style="left:90%;top:54.5%" aria-hidden="true">3</span>
-              <span class="cf-pin" style="left:80%;top:95.6%" aria-hidden="true">4</span>
-            </figure>
-            <div class="cf-copy">
-              <h3>What you'll see on Cloudflare</h3>
-              <ol class="cf-list">
-                <li><span><strong>Connect GitHub or GitLab.</strong> Cloudflare requires a Git account here so it can copy the open-source code into your account and deploy it. Clicking Deploy without one won't go through.</span></li>
-                <li><span><strong>Tick "Create private Git repository" (optional).</strong> Only the code lives in Git — your location and passphrase are never stored there — but ticking this keeps the copy private.</span></li>
-                <li><span><strong>Leave the defaults as-is.</strong> <code>whereabouts</code>, <code>+ Create new</code>, and <code>whereabouts-db</code> are already filled in for you.</span></li>
-                <li><span><strong>Click Deploy.</strong> Wait about a minute, then open your new <code>*.workers.dev</code> address for Step 2.</span></li>
-              </ol>
-            </div>
-          </div>
+      <div class="cf-walk">
+        <figure class="cf-shot">
+          <img src="assets/media/cloudflare-setup.webp" alt="Cloudflare Set up your application screen showing Git account connection, Create private Git repository checkbox, pre-filled Project name and D1 database fields, and the Deploy button." width="1120" height="1106" loading="lazy">
+          <span class="cf-pin" style="left:84%;top:23.8%" aria-hidden="true">1</span>
+          <span class="cf-pin" style="left:47%;top:41%" aria-hidden="true">2</span>
+          <span class="cf-pin" style="left:90%;top:54.5%" aria-hidden="true">3</span>
+          <span class="cf-pin" style="left:80%;top:95.6%" aria-hidden="true">4</span>
+        </figure>
+        <div class="cf-copy">
+          <h3>What you'll see on Cloudflare</h3>
+          <ol class="cf-list">
+            <li><span><strong>Connect GitHub or GitLab.</strong> Cloudflare requires a Git account here so it can copy the open-source code into your account and deploy it. Clicking Deploy without one won't go through.</span></li>
+            <li><span><strong>Tick "Create private Git repository" (optional).</strong> Only the code lives in Git — your location and passphrase are never stored there — but ticking this keeps the copy private.</span></li>
+            <li><span><strong>Leave the defaults as-is.</strong> <code>whereabouts</code>, <code>+ Create new</code>, and <code>whereabouts-db</code> are already filled in for you.</span></li>
+            <li><span><strong>Click Deploy.</strong> Wait about a minute, then open your new <code>*.workers.dev</code> address for Step 2.</span></li>
+          </ol>
         </div>
-      </div>
       </div>
       <p class="then">That's it. <span data-agent-text="Name">Your Dot</span> now knows where you are.</p>
     </section>
@@ -1010,6 +999,6 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6p
 <script src="assets/agent.js?v=11" defer></script>
 <script src="assets/ink-data.js?v=6" defer></script>
 <script src="assets/ink.js?v=13" defer></script>
-<script src="assets/site.js?v=15" defer></script>
+<script src="assets/site.js?v=16" defer></script>
 </body>
 </html>
